@@ -1,0 +1,22 @@
+# OS / editor junk
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Tool outputs (only at repo root; examples/ must stay tracked)
+/applied_textures/
+/apply_report.json
+/texture_adjust_*.json
+/texture_adjust_bundle_*.zip
+/preset_*.json
+/backup_*/

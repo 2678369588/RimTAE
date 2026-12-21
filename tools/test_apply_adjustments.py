@@ -1,0 +1,197 @@
+# -*- coding: utf-8 -*-
+"""Cross-platform unit tests for tools/apply_adjustments.py.
+
+Run from the repository root:
+    python -m unittest discover -s tools -v
+Requires only Python 3.8+ and Pillow; no project assets are needed.
+"""
+import contextlib
+import io
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import apply_adjustments as mod  # noqa: E402
+
+
+def make_texture(path: Path, canvas: int = 64) -> None:
+    """Two tiny opaque blobs near opposite corners (transparent centre)."""
+    img = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
+    px = img.load()
+    for x0, y0 in ((canvas // 8, canvas // 8), (canvas - canvas // 8 - 4, canvas - canvas // 8 - 4)):
+        for y in range(y0, y0 + 4):
+            for x in range(x0, x0 + 4):
+                px[x, y] = (220, 40, 30, 255)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(path, format="PNG")
+
+
+def alpha_bbox(img: Image.Image, threshold: int = 8):
+    a = img.convert("RGBA").getchannel("A")
+    mask = a.point(lambda v: 255 if v > threshold else 0)
+    return mask.getbbox()
+
+
+def run_main(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = mod.main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+class ApplyAdjustmentsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="tae_test_"))
+        self.tex = self.tmp / "textures"
+        make_texture(self.tex / "Hair_south.png", 64)
+        make_texture(self.tex / "Body_south.png", 64)
+        make_texture(self.tex / "Head_south.png", 64)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write_json(self, data, name="adjust.json"):
+        p = self.tmp / name
+        p.write_text(json.dumps(data), encoding="utf-8")
+        return str(p)
+
+    def base_json(self, **hair):
+        entry = {"file": "Hair_south.png", "loadedName": "Hair_south.png", "changed": True,
+                 "size": 32, "tx": 10, "ty": 12}
+        entry.update(hair)
+        return {
+            "canvas": 64,
+            "views": {
+                "south": {
+                    "Hair": entry,
+                    "Body": {"file": "Body_south.png", "loadedName": "Body_south.png", "changed": False, "size": 64, "tx": 0, "ty": 0},
+                }
+            },
+        }
+
+    def test_transform_is_whole_image_uniform_scale_and_translate(self):
+        src = self.tex / "Hair_south.png"
+        out = mod.apply_transform(src, canvas=64, size=32, tx=10, ty=12)
+        self.assertEqual(out.size, (64, 64))
+        self.assertEqual(out.mode, "RGBA")
+        bb = alpha_bbox(out)
+        self.assertIsNotNone(bb)
+        # Source blobs: (8..11, 8..11) and (52..55, 52..55).
+        # Scaled 0.5 + shifted (10,12): first blob -> ~(14..16, 16..18), second -> ~(36..38, 38..40).
+        self.assertAlmostEqual(bb[0], 14, delta=1)
+        self.assertAlmostEqual(bb[1], 16, delta=1)
+        self.assertAlmostEqual(bb[2] - bb[0], bb[3] - bb[1], delta=2)
+        # Content outside the source box is never invented.
+        self.assertLessEqual(bb[2], 39)
+        self.assertLessEqual(bb[3], 41)
+
+    def test_negative_offset_clips_without_error(self):
+        img = mod.apply_transform(self.tex / "Hair_south.png", canvas=64, size=48, tx=-10, ty=-10)
+        self.assertEqual(img.size, (64, 64))
+        self.assertIsNotNone(alpha_bbox(img))
+
+    def test_candidate_mode_non_destructive(self):
+        j = self.write_json(self.base_json())
+        out_dir = self.tmp / "candidates"
+        before = (self.tex / "Hair_south.png").read_bytes()
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+        self.assertEqual(code, 0, err)
+        self.assertTrue((out_dir / "Hair_south.png").is_file())
+        self.assertFalse((out_dir / "Body_south.png").exists())
+        self.assertEqual((self.tex / "Hair_south.png").read_bytes(), before)
+        report = json.loads((out_dir / "apply_report.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["mode"], "candidate")
+        self.assertEqual(len(report["results"]), 1)
+        self.assertEqual(report["results"][0]["view"], "south")
+        self.assertEqual(report["results"][0]["layer"], "Hair")
+        self.assertFalse(report["results"][0]["writtenInPlace"])
+
+    def test_write_mode_backs_up_then_overwrites(self):
+        j = self.write_json(self.base_json())
+        before = (self.tex / "Hair_south.png").read_bytes()
+        before_body = (self.tex / "Body_south.png").read_bytes()
+        code, out, err = run_main([j, "--textures", str(self.tex), "--write"])
+        self.assertEqual(code, 0, err)
+        backups = sorted(self.tex.glob("backup_*"))
+        self.assertEqual(len(backups), 1)
+        backup = backups[0]
+        self.assertEqual((backup / "Hair_south.png").read_bytes(), before)
+        self.assertTrue((backup / "apply_report.json").is_file())
+        self.assertNotEqual((self.tex / "Hair_south.png").read_bytes(), before)
+        self.assertEqual((self.tex / "Body_south.png").read_bytes(), before_body)
+        report = json.loads((backup / "apply_report.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["mode"], "write")
+        self.assertTrue(report["results"][0]["writtenInPlace"])
+        self.assertTrue(report["results"][0]["backup"].endswith("Hair_south.png"))
+
+    def test_custom_backup_dir(self):
+        j = self.write_json(self.base_json())
+        bdir = self.tmp / "my_backup"
+        code, out, err = run_main([j, "--textures", str(self.tex), "--write", "--backup-dir", str(bdir)])
+        self.assertEqual(code, 0, err)
+        self.assertTrue((bdir / "Hair_south.png").is_file())
+        self.assertTrue((bdir / "apply_report.json").is_file())
+
+    def test_rejects_backup_dir_equal_to_textures(self):
+        j = self.write_json(self.base_json())
+        code, out, err = run_main([j, "--textures", str(self.tex), "--write", "--backup-dir", str(self.tex)])
+        self.assertNotEqual(code, 0)
+        self.assertIn("--backup-dir", err)
+
+    def test_rejects_out_equal_textures(self):
+        j = self.write_json(self.base_json())
+        before = (self.tex / "Hair_south.png").read_bytes()
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(self.tex)])
+        self.assertNotEqual(code, 0)
+        self.assertIn("--out", err)
+        self.assertEqual((self.tex / "Hair_south.png").read_bytes(), before)
+
+    def test_legacy_minimal_json_without_app_metadata(self):
+        j = self.write_json({
+            "canvas": 64,
+            "views": {"south": {"Hair": {"changed": True, "file": "Hair_south.png", "size": 32, "tx": 0, "ty": 0}}},
+        })
+        out_dir = self.tmp / "legacy_out"
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+        self.assertEqual(code, 0, err)
+        self.assertTrue((out_dir / "Hair_south.png").is_file())
+
+    def test_jpeg_source_outputs_png_with_same_base_name(self):
+        # Loaded file is a .jpg; output must become Hair_south.png in PNG format.
+        jpg = self.tex / "Hair_south.jpg"
+        Image.new("RGB", (64, 64), (100, 100, 200)).save(jpg, format="JPEG", quality=90)
+        j = self.write_json(self.base_json(file="Hair_south.png", loadedName="Hair_south.jpg"))
+        out_dir = self.tmp / "jpg_out"
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+        self.assertEqual(code, 0, err)
+        with Image.open(out_dir / "Hair_south.png") as im:
+            self.assertEqual(im.format, "PNG")
+            self.assertEqual(im.size, (64, 64))
+
+    def test_wrong_canvas_fails_cleanly(self):
+        make_texture(self.tex / "Hair_south.png", 128)
+        j = self.write_json(self.base_json())
+        out_dir = self.tmp / "wrong_canvas"
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+        self.assertNotEqual(code, 0)
+        self.assertIn("expected 64x64", err)
+        self.assertFalse(out_dir.exists() and any(out_dir.iterdir()))
+
+    def test_noop_changed_layer_is_skipped(self):
+        j = self.write_json(self.base_json(size=64, tx=0, ty=0))
+        out_dir = self.tmp / "noop_out"
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+        self.assertEqual(code, 0, err)
+        self.assertFalse((out_dir / "Hair_south.png").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

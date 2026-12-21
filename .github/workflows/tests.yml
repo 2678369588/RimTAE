@@ -1,0 +1,79 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-cli:
+    name: apply_adjustments.py (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+      - name: Run unit tests
+        run: python -m unittest discover -s tools -v
+
+  static-checks:
+    name: Repository static checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Python syntax
+        run: python -m py_compile tools/apply_adjustments.py tools/test_apply_adjustments.py
+      - name: Check JSON files
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          for p in pathlib.Path('.').rglob('*.json'):
+              if '.git' in p.parts:
+                  continue
+              json.loads(p.read_text(encoding='utf-8'))
+              print('ok', p)
+          PY
+      - name: Check portable paths / external dependencies in editor
+        run: |
+          python - <<'PY'
+          import pathlib, re, sys
+          html = pathlib.Path('index.html').read_text(encoding='utf-8')
+          bad = []
+          if re.search(r'(?i)src=["\']https?://', html) or re.search(r'(?i)href=["\']https?://', html):
+              bad.append('index.html references an external http(s) resource')
+          if re.search(r'[A-Za-z]:\\\\', html) or re.search(r'/Users/|/home/', html):
+              bad.append('index.html contains a hard-coded local absolute path')
+          if bad:
+              print('\n'.join(bad), file=sys.stderr); sys.exit(1)
+          print('index.html is self-contained')
+          PY
+      - name: Check RimTAE branding and bilingual UI markers
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          html = pathlib.Path('index.html').read_text(encoding='utf-8')
+          readme = pathlib.Path('README.md').read_text(encoding='utf-8')
+          preset = json.loads(pathlib.Path('presets/ot-overlimit-researcher.json').read_text(encoding='utf-8'))
+          problems = []
+          for marker in ('id="langSwitch"', 'id="langZh"', 'id="langEn"', "localStorage.getItem('rimtae.lang')", 'RimTAE'):
+              if marker not in html:
+                  problems.append('index.html missing marker: ' + marker)
+          if readme.find('## English') < readme.find('## 功能一览'):
+              problems.append('README.md must place Chinese content before the English section')
+          if not preset.get('titleEn') or any('labelEn' not in x for x in preset.get('views', []) + preset.get('layers', [])):
+              problems.append('built-in preset is missing English fields')
+          if problems:
+              print('\n'.join(problems), file=sys.stderr); sys.exit(1)
+          print('RimTAE branding and bilingual markers OK')
+          PY

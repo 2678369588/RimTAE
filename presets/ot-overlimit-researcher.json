@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "ot-overlimit-researcher",
+  "name": "OT_OverlimitResearcher",
+  "title": "RimTAE · 角色贴图对齐编辑器",
+  "titleEn": "RimTAE · Character Texture Align Editor",
+  "subtitle": "RimworldTextureAlignEditor · 512×512 整张图片等比缩放 + 整体平移（不做局部变形）",
+  "subtitleEn": "RimworldTextureAlignEditor · Whole-image uniform scale + translate on 512×512 (no local warping)",
+  "canvas": 512,
+  "logicalScale": 4,
+  "viewport": {
+    "size": 640,
+    "x": -60,
+    "y": -25
+  },
+  "views": [
+    { "id": "south", "label": "正面", "labelEn": "Front" },
+    { "id": "east", "label": "侧面", "labelEn": "Side" },
+    { "id": "north", "label": "背面", "labelEn": "Back" }
+  ],
+  "layers": [
+    { "id": "Body", "label": "躯干", "labelEn": "Body" },
+    { "id": "Head", "label": "头面部", "labelEn": "Head" },
+    { "id": "Hair", "label": "头发", "labelEn": "Hair" }
+  ],
+  "offsets": {
+    "south": { "Body": [56, 120], "Head": [56, -56], "Hair": [56, -56] },
+    "east": { "Body": [56, 120], "Head": [104, -56], "Hair": [104, -56] },
+    "north": { "Body": [56, 120], "Head": [56, -56], "Hair": [56, -56] }
+  },
+  "roles": { "body": "Body", "head": "Head", "hair": "Hair" },
+  "recommendedFolder": "Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher"
+}

@@ -1,0 +1,169 @@
+{
+  "tool": "OT_OverlimitResearcher Texture Align Editor",
+  "version": 1,
+  "canvas": 512,
+  "unit": "raw px; 1 logical px = 4 raw px",
+  "updatedAt": "2026-12-21T05:20:07.231Z",
+  "note": "Each changed layer is transformed as a whole: resize the whole 512x512 source uniformly to (size x size) with premultiplied-alpha LANCZOS, then composite at integer top-left (tx, ty) inside a 512x512 transparent canvas. No local deformation.",
+  "views": {
+    "south": {
+      "Body": {
+        "file": "OT_OverlimitResearcher_Body_south.png",
+        "loadedName": "OT_OverlimitResearcher_Body_south.png",
+        "changed": false,
+        "scale": 1,
+        "size": 512,
+        "tx": 0,
+        "ty": 0,
+        "centerShiftRaw": [
+          0,
+          0
+        ],
+        "centerShiftLogical": [
+          0,
+          0
+        ]
+      },
+      "Head": {
+        "file": "OT_OverlimitResearcher_Head_south.png",
+        "loadedName": "OT_OverlimitResearcher_Head_south.png",
+        "changed": false,
+        "scale": 1,
+        "size": 512,
+        "tx": 0,
+        "ty": 0,
+        "centerShiftRaw": [
+          0,
+          0
+        ],
+        "centerShiftLogical": [
+          0,
+          0
+        ]
+      },
+      "Hair": {
+        "file": "OT_OverlimitResearcher_Hair_south.png",
+        "loadedName": "OT_OverlimitResearcher_Hair_south.png",
+        "changed": true,
+        "scale": 0.837891,
+        "size": 429,
+        "tx": 42,
+        "ty": 56,
+        "centerShiftRaw": [
+          0.5,
+          14.5
+        ],
+        "centerShiftLogical": [
+          0.125,
+          3.625
+        ]
+      }
+    },
+    "east": {
+      "Body": {
+        "file": "OT_OverlimitResearcher_Body_east.png",
+        "loadedName": "OT_OverlimitResearcher_Body_east.png",
+        "changed": false,
+        "scale": 1,
+        "size": 512,
+        "tx": 0,
+        "ty": 0,
+        "centerShiftRaw": [
+          0,
+          0
+        ],
+        "centerShiftLogical": [
+          0,
+          0
+        ]
+      },
+      "Head": {
+        "file": "OT_OverlimitResearcher_Head_east.png",
+        "loadedName": "OT_OverlimitResearcher_Head_east.png",
+        "changed": false,
+        "scale": 1,
+        "size": 512,
+        "tx": 0,
+        "ty": 0,
+        "centerShiftRaw": [
+          0,
+          0
+        ],
+        "centerShiftLogical": [
+          0,
+          0
+        ]
+      },
+      "Hair": {
+        "file": "OT_OverlimitResearcher_Hair_east.png",
+        "loadedName": "OT_OverlimitResearcher_Hair_east.png",
+        "changed": false,
+        "scale": 1,
+        "size": 512,
+        "tx": 0,
+        "ty": 0,
+        "centerShiftRaw": [
+          0,
+          0
+        ],
+        "centerShiftLogical": [
+          0,
+          0
+        ]
+      }
+    },
+    "north": {
+      "Body": {
+        "file": "OT_OverlimitResearcher_Body_north.png",
+        "loadedName": "OT_OverlimitResearcher_Body_north.png",
+        "changed": false,
+        "scale": 1,
+        "size": 512,
+        "tx": 0,
+        "ty": 0,
+        "centerShiftRaw": [
+          0,
+          0
+        ],
+        "centerShiftLogical": [
+          0,
+          0
+        ]
+      },
+      "Head": {
+        "file": "OT_OverlimitResearcher_Head_north.png",
+        "loadedName": "OT_OverlimitResearcher_Head_north.png",
+        "changed": false,
+        "scale": 1,
+        "size": 512,
+        "tx": 0,
+        "ty": 0,
+        "centerShiftRaw": [
+          0,
+          0
+        ],
+        "centerShiftLogical": [
+          0,
+          0
+        ]
+      },
+      "Hair": {
+        "file": "OT_OverlimitResearcher_Hair_north.png",
+        "loadedName": "OT_OverlimitResearcher_Hair_north.png",
+        "changed": false,
+        "scale": 1,
+        "size": 512,
+        "tx": 0,
+        "ty": 0,
+        "centerShiftRaw": [
+          0,
+          0
+        ],
+        "centerShiftLogical": [
+          0,
+          0
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RimTAE · 角色贴图对齐编辑器 · OT_OverlimitResearcher</title>
+<style>
+  :root{
+    --bg:#11150f; --panel:#192017; --card:#202a1e; --line:#334031; --line2:#44543f;
+    --text:#edf2e6; --muted:#9eac95; --accent:#ffb347; --accent2:#7fd1ff;
+    --good:#8bd47c; --danger:#ff7b72;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:
+      radial-gradient(1200px 700px at 12% -10%, #263321 0%, transparent 55%),
+      radial-gradient(1000px 600px at 108% 8%, #1b2a22 0%, transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC","Hiragino Sans GB",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:14px; line-height:1.45;
+  }
+  button,input{font-family:inherit}
+  button{cursor:pointer}
+  .app{height:100%;display:flex;flex-direction:column;min-height:0}
+  header{
+    display:flex;align-items:center;justify-content:space-between;gap:12px 16px;
+    padding:12px 18px;border-bottom:1px solid var(--line);
+    background:rgba(17,21,15,.86);backdrop-filter:blur(8px);
+    flex-wrap:wrap;
+  }
+  .brand{min-width:220px}
+  .brand h1{margin:0;font-size:18px;letter-spacing:.3px}
+  .brand p{margin:2px 0 0;color:var(--muted);font-size:12px}
+  .header-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;min-width:0;margin-left:auto}
+  .lang-switch{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);user-select:none;white-space:nowrap}
+  .lang-switch .lang-label{color:#b8c5b0;letter-spacing:.2px}
+  .lang-btn{border:1px solid var(--line2);background:#1d271c;color:#c9d5c1;border-radius:6px;padding:2px 8px;font-size:12px;line-height:1.4;font-weight:700;letter-spacing:.3px}
+  .lang-btn:hover{background:#2d3d2b;border-color:#5d7356}
+  .lang-btn.active{background:#e8a640;border-color:#f4bd68;color:#1d1508}
+  .lang-sep{color:#6f8068}
+  .actions{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end;align-items:center}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    border:1px solid var(--line2);background:#243023;color:var(--text);
+    padding:8px 12px;border-radius:9px;font-size:13px;line-height:1.2;
+    transition:.15s ease; user-select:none; white-space:nowrap;
+  }
+  .btn:hover{background:#2d3d2b;border-color:#5d7356}
+  .btn.primary{background:linear-gradient(180deg,#e6a341,#c98225);border-color:#f0b85f;color:#1b1408;font-weight:700}
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.accent{background:linear-gradient(180deg,#3c82a7,#2b6180);border-color:#5fa9cf;color:#f2fbff;font-weight:700}
+  .btn.accent:hover{filter:brightness(1.07)}
+  .btn.ghost{background:transparent}
+  .btn.small{padding:6px 10px;border-radius:7px;font-size:12px}
+  .btn:disabled,.btn.disabled{opacity:.45;cursor:not-allowed}
+  main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 390px}
+  .stage{min-width:0;min-height:0;display:flex;flex-direction:column;padding:14px 16px 12px;gap:10px}
+  .view-tabs{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .tab-group{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{
+    border:1px solid var(--line2);background:#1d271c;color:#c9d5c1;
+    padding:7px 14px;border-radius:999px;font-size:13px;
+  }
+  .tab.active{background:#e8a640;border-color:#f4bd68;color:#1d1508;font-weight:700}
+  .tab .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#7a2f13;margin-left:6px;vertical-align:1px}
+  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden;background:#1d271c}
+  .seg button{border:0;background:transparent;color:#aebba5;padding:7px 11px;font-size:12px}
+  .seg button.active{background:#33452f;color:#fff}
+  .canvas-wrap{
+    position:relative;flex:1;min-height:260px;display:flex;align-items:center;justify-content:center;
+    background:#0d110b;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  }
+  #mainCanvas{
+    display:block;flex:none;width:auto;height:auto;
+    touch-action:none;cursor:grab;
+    background:#4e5848;border-radius:4px;
+  }
+  #mainCanvas.dragging{cursor:grabbing}
+  .empty-hint{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:10px;padding:28px;text-align:center;color:#cdd9c5;background:rgba(17,22,15,.78);
+    font-size:14px;pointer-events:none;
+  }
+  .empty-hint .box{max-width:560px;background:rgba(28,37,26,.94);border:1px dashed #667b5e;border-radius:12px;padding:18px 20px;pointer-events:auto}
+  .empty-hint code{color:#ffcf8a;font-size:12px;word-break:break-all}
+  .stage-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .layer-tabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .layer-btn{
+    border:1px solid var(--line2);background:#1d271c;color:#c5d1bd;padding:6px 12px;border-radius:8px;font-size:13px;
+  }
+  .layer-btn.active{border-color:var(--accent);color:#ffd699;background:#2c2a1c}
+  .layer-btn.missing{opacity:.42}
+  .opts{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#b8c5b0;font-size:12px}
+  .chk{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+  .chk input{accent-color:#e8a640}
+  .statusline{color:var(--muted);font-size:12px;min-height:18px}
+  aside.panel{
+    border-left:1px solid var(--line);padding:14px;overflow:auto;display:flex;flex-direction:column;gap:12px;
+    background:rgba(20,26,19,.72);
+  }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 13px 12px}
+  .card h2{margin:0 0 8px;font-size:14px;letter-spacing:.3px}
+  .sub{color:var(--muted);font-size:12px}
+  #selLabel{font-weight:700;color:#ffd28f;margin-bottom:10px}
+  .control{margin-bottom:10px}
+  .control label{display:flex;justify-content:space-between;align-items:center;color:#c9d5c2;font-size:12px;margin-bottom:5px}
+  .control input[type="range"]{width:100%;accent-color:#e8a640}
+  .control input[type="number"]{
+    width:100%;background:#121812;color:#edf2e6;border:1px solid var(--line2);
+    border-radius:7px;padding:7px 8px;font-size:13px;
+  }
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .readout{font-size:12px;color:#cbd7c3;background:#151c14;border:1px solid var(--line);border-radius:8px;padding:8px 9px;margin:2px 0 10px;line-height:1.55;white-space:pre-line;word-break:break-word}
+  .mini-btns{display:flex;gap:8px;flex-wrap:wrap}
+  .raw-preview-wrap{width:100%;max-width:230px;margin:2px auto 8px;background:#0f140e;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+  #rawPreview{display:block;width:100%;height:auto;aspect-ratio:1/1}
+  .help ol{margin:0;padding-left:18px;color:#ccd7c5;font-size:12.5px}
+  .help li{margin:5px 0}
+  .help code{color:#ffcf8a;font-size:11.5px;word-break:break-all}
+  .hint{margin-top:8px;color:var(--muted);font-size:12px}
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);
+    background:#273424;color:#f3f8ef;border:1px solid #5b7254;border-radius:10px;
+    padding:10px 16px;font-size:13px;opacity:0;pointer-events:none;transition:.2s ease;
+    max-width:min(90vw,760px);z-index:99;box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:1080px){
+    header{align-items:flex-start;flex-direction:column}
+    .header-right{align-items:flex-start;width:100%;margin-left:0}
+    .actions{justify-content:flex-start}
+    main{grid-template-columns:1fr;overflow:auto}
+    .stage{min-height:auto}
+    .canvas-wrap{flex:none;height:min(78vw,640px)}
+    aside.panel{border-left:0;border-top:1px solid var(--line)}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1 id="appTitle">RimTAE · 角色贴图对齐编辑器</h1>
+      <p id="presetSubtitle">OT_OverlimitResearcher · RimworldTextureAlignEditor · 512×512 整张图片等比缩放 + 整体平移（不做局部变形）</p>
+    </div>
+    <div class="header-right">
+      <div class="lang-switch" id="langSwitch" role="group" aria-label="Language">
+        <span class="lang-label">Language:</span>
+        <button type="button" class="lang-btn active" id="langZh" data-lang="zh" aria-pressed="true" title="切换到中文">ZH</button>
+        <span class="lang-sep">/</span>
+        <button type="button" class="lang-btn" id="langEn" data-lang="en" aria-pressed="false" title="Switch to English">EN</button>
+      </div>
+      <div class="actions">
+        <label class="btn primary" for="dirInput" title="选择贴图所在文件夹，自动识别其中全部图层（推荐）" data-en-title="Choose the texture folder and auto-detect every layer (recommended)" data-en="Load folder">加载文件夹</label>
+        <input id="dirInput" type="file" webkitdirectory multiple hidden>
+        <label class="btn" for="fileInput" title="手动多选若干张贴图" data-en-title="Manually select one or more textures" data-en="Load files">加载贴图</label>
+        <input id="fileInput" type="file" accept="image/png,image/webp,image/jpeg,image/*" multiple hidden>
+        <label class="btn" for="jsonInput" id="lblImportJson" title="导入之前导出的调整 JSON，继续编辑" data-en-title="Import a previously exported adjustment JSON and continue editing" data-en="Import JSON">导入 JSON</label>
+        <input id="jsonInput" type="file" accept=".json,application/json" hidden>
+        <button id="btnExportJson" class="btn" data-en="Export JSON">导出 JSON</button>
+        <button id="btnExportZip" class="btn accent" title="把修改后的 PNG、调整 JSON 与说明打成一个 ZIP（所有浏览器可用）" data-en-title="Pack modified PNGs, adjustment JSON and a README into one ZIP (works in all browsers)" data-en="Export bundle ZIP">导出修改包 ZIP</button>
+        <button id="btnSaveDir" class="btn ghost">直接保存到贴图文件夹…</button>
+        <button id="btnResetAll" class="btn ghost" data-en="Reset all">全部重置</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage">
+      <div class="view-tabs">
+        <div class="tab-group" id="viewTabs"></div>
+        <div class="seg" id="modeSeg">
+          <button data-mode="compose" class="active" data-en="Compose view">游戏合成</button>
+          <button data-mode="raw" data-en="Single 512 texture">单层 512 纹理</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="mainCanvas" width="1488" height="1488"></canvas>
+        <div id="emptyHint" class="empty-hint">
+          <div class="box">
+            <div style="font-size:15px;font-weight:700;margin-bottom:6px" data-en="Load your character textures first">先把角色贴图加载进来</div>
+            <div data-en="Use “Load folder” at the top right to choose a texture folder, or “Load files” to pick them manually:">点击右上角「加载文件夹」选择贴图目录，或「加载贴图」手动多选：</div>
+            <div style="margin:8px 0"><code id="emptyFolderHint">Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher</code></div>
+            <div class="sub" id="emptyNamingHint"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage-footer">
+        <div class="layer-tabs" id="layerTabs"></div>
+        <div class="opts">
+          <label class="chk"><input id="chkOnly" type="checkbox"> <span data-en="Selected layer only">仅显示选中层</span></label>
+          <label class="chk"><input id="chkBases" type="checkbox" checked> <span data-en="Reference guides">参考线</span></label>
+          <label class="chk"><input id="chkBounds" type="checkbox"> <span id="chkBoundsLabel" data-en="512 bounds of selected layer">选中层 512 边界</span></label>
+        </div>
+      </div>
+      <div class="statusline" id="statusLine">尚未加载贴图</div>
+    </section>
+
+    <aside class="panel">
+      <div class="card">
+        <h2 data-en="Selected layer">选中层调整</h2>
+        <div id="selLabel">—</div>
+        <div class="control">
+          <label><span data-en="Uniform scale">整图等比缩放</span><span id="scaleVal">100.0%</span></label>
+          <input id="scaleRange" type="range" min="50" max="150" step="0.1" value="100">
+        </div>
+        <div class="row2">
+          <div class="control">
+            <label data-en="Whole-image center X (logical px)">整图中心 X（逻辑 px）</label>
+            <input id="dxInput" type="number" step="0.25" value="0">
+          </div>
+          <div class="control">
+            <label data-en="Whole-image center Y (logical px)">整图中心 Y（逻辑 px）</label>
+            <input id="dyInput" type="number" step="0.25" value="0">
+          </div>
+        </div>
+        <div class="readout" id="bboxReadout">—</div>
+        <div class="mini-btns">
+          <button id="btnResetLayer" class="btn small" data-en="Reset layer">重置本层</button>
+          <button id="btnUndo" class="btn small" data-en="Undo">撤销</button>
+          <button id="btnRedo" class="btn small" data-en="Redo">重做</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 data-en="Export texture · 512×512 live preview">导出贴图 · 512×512 实时预览</h2>
+        <div class="raw-preview-wrap"><canvas id="rawPreview" width="512" height="512"></canvas></div>
+        <div class="sub" style="margin-bottom:8px" data-en="Shows the selected layer only; transparency is preserved. After dragging on the canvas or editing values, this is exactly the texture that will be exported.">这里只显示当前选中的图层；透明背景保留。拖动画布或改数值后，这里就是会导出的贴图内容。</div>
+        <div class="mini-btns">
+          <button id="btnExportPng" class="btn small" data-en="Export selected PNG">导出当前层 PNG</button>
+          <button id="btnExportChanged" class="btn small" data-en="Export all modified PNGs">导出全部修改 PNG</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 data-en="Project preset">项目预设</h2>
+        <div class="readout" id="presetInfo">—</div>
+        <div class="mini-btns">
+          <label class="btn small" for="presetInput" data-en="Import preset JSON">导入预设 JSON</label>
+          <input id="presetInput" type="file" accept=".json,application/json" hidden>
+          <button id="btnExportPreset" class="btn small" data-en="Export current preset">导出当前预设</button>
+          <button id="btnResetPreset" class="btn small" data-en="Restore built-in preset">恢复内置预设</button>
+        </div>
+        <div class="hint" data-en="A preset defines the canvas size, views / layers, compose offsets and filename matching rules. Export the current preset, edit the JSON and import it back to customize.">预设决定画布尺寸、视角 / 图层、合成偏移与文件命名识别规则；可在导出的 JSON 基础上修改后重新导入。</div>
+      </div>
+
+      <div class="card help">
+        <h2 data-en="How to use">使用方法</h2>
+        <ol id="helpList">
+          <li>点「加载文件夹」选择贴图目录，或点「加载贴图」多选。OT 预设目录：<code id="helpFolderPath">OT_OverlimitResearcher</code>。</li>
+          <li>在「游戏合成」画面里拖动任意图层＝<b>整张图片整体平移</b>；拖动橙色小方块或使用缩放滑杆＝<b>整张图片等比缩放</b>，不做局部变形。</li>
+          <li>「导出 JSON」可保存参数，并在任何电脑上通过「导入 JSON」恢复后继续调整。</li>
+          <li>写回贴图：①「导出修改包 ZIP」解压覆盖（所有浏览器）；② Chromium 内核可「直接保存到贴图文件夹」（写入前自动备份）；③ 也可用 JSON 配合 <code>tools/apply_adjustments.py</code>（Windows / macOS / Linux，预乘 LANCZOS 结果最稳定）。</li>
+        </ol>
+        <div class="hint" id="helpHint">方向键：每次 0.25 逻辑 px；Shift + 方向键：每次 1 逻辑 px；Ctrl/⌘ + Z 撤销，Ctrl/⌘ + Shift + Z 重做。数值里的 X/Y 指整张图片中心相对原始位置的偏移。</div>
+      </div>
+    </aside>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+/* ============================================================
+   应用常量与默认预设
+   ============================================================ */
+const APP_NAME = 'RimTAE';
+const APP_FULL_NAME = 'RimworldTextureAlignEditor';
+const APP_VERSION = '1.1.0';
+const EDITOR_VERSION = 1;
+const DPR = 2;
+
+/* 界面语言：默认中文，可在右上角 Language: ZH / EN 切换，并用 localStorage 记住 */
+function readStoredLang() {
+  try {
+    const v = localStorage.getItem('rimtae.lang');
+    return v === 'en' ? 'en' : 'zh';
+  } catch (_) {
+    return 'zh';
+  }
+}
+let LANG = readStoredLang();
+function tr(zh, en) { return LANG === 'en' ? en : zh; }
+
+// 默认内置预设：修改版《超限科技：百倍核心》的 OT_OverlimitResearcher（9 张 512×512 贴图）
+const DEFAULT_PRESET = {
+  id: 'ot-overlimit-researcher',
+  name: 'OT_OverlimitResearcher',
+  title: 'RimTAE · 角色贴图对齐编辑器',
+  titleEn: 'RimTAE · Character Texture Align Editor',
+  subtitle: 'RimworldTextureAlignEditor · 512×512 整张图片等比缩放 + 整体平移（不做局部变形）',
+  subtitleEn: 'RimworldTextureAlignEditor · Whole-image uniform scale + translate on 512×512 (no local warping)',
+  canvas: 512,
+  logicalScale: 4,
+  viewport: { size: 640, x: -60, y: -25 },
+  views: [
+    { id: 'south', label: '正面', labelEn: 'Front' },
+    { id: 'east',  label: '侧面', labelEn: 'Side' },
+    { id: 'north', label: '背面', labelEn: 'Back' }
+  ],
+  layers: [
+    { id: 'Body', label: '躯干', labelEn: 'Body' },
+    { id: 'Head', label: '头面部', labelEn: 'Head' },
+    { id: 'Hair', label: '头发', labelEn: 'Hair' }
+  ],
+  offsets: {
+    south: { Body: [56, 120], Head: [56, -56],  Hair: [56, -56] },
+    north: { Body: [56, 120], Head: [56, -56],  Hair: [56, -56] },
+    east:  { Body: [56, 120], Head: [104, -56], Hair: [104, -56] }
+  },
+  roles: { body: 'Body', head: 'Head', hair: 'Hair' },
+  recommendedFolder: 'Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher'
+};
+
+/* ============================================================
+   预设解析 / 校验与全局配置
+   ============================================================ */
+function cloneJson(o) { return JSON.parse(JSON.stringify(o)); }
+function escRegExp(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function escHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function normalizePreset(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(tr('预设必须是 JSON 对象', 'Preset must be a JSON object'));
+  const id = String(raw.id == null ? '' : raw.id).trim() || 'custom';
+  const name = String(raw.name == null ? '' : raw.name).trim() || id;
+  const canvas = Number(raw.canvas == null ? 512 : raw.canvas);
+  if (!Number.isInteger(canvas) || canvas < 64 || canvas > 2048) throw new Error(tr('canvas 必须是 64～2048 的整数', 'canvas must be an integer between 64 and 2048'));
+  const logicalScale = Number(raw.logicalScale == null ? 4 : raw.logicalScale);
+  if (!Number.isFinite(logicalScale) || logicalScale <= 0 || logicalScale > 64) throw new Error(tr('logicalScale 必须是 1～64 的数字', 'logicalScale must be a number between 1 and 64'));
+
+  const normalizeList = (arr, label) => {
+    if (!Array.isArray(arr) || !arr.length) throw new Error(tr(label + ' 不能为空', label + ' must not be empty'));
+    if (arr.length > 12) throw new Error(tr(label + ' 最多 12 项', label + ' may contain at most 12 items'));
+    const out = [], seen = new Set();
+    for (const item of arr) {
+      const oid = String(item && item.id != null ? item.id : '').trim();
+      if (!/^[A-Za-z0-9]{1,24}$/.test(oid)) throw new Error(tr(label + ' 的 id 只能是 1～24 位字母或数字：' + oid, label + ' id must be 1–24 letters or digits: ' + oid));
+      if (seen.has(oid.toLowerCase())) throw new Error(tr(label + ' 中有重复 id：' + oid, label + ' has a duplicate id: ' + oid));
+      seen.add(oid.toLowerCase());
+      const labelText = String(item && item.label != null ? item.label : oid).trim() || oid;
+      const labelEnText = String(item && item.labelEn != null && String(item.labelEn).trim() ? item.labelEn : labelText).trim() || labelText;
+      out.push({ id: oid, label: labelText, labelEn: labelEnText });
+    }
+    return out;
+  };
+  const views = normalizeList(raw.views, 'views');
+  const layers = normalizeList(raw.layers, 'layers');
+
+  const vp = (raw.viewport && typeof raw.viewport === 'object') ? raw.viewport : {};
+  const vs = Number(vp.size == null ? 640 : vp.size);
+  const vx = Number(vp.x == null ? -60 : vp.x);
+  const vy = Number(vp.y == null ? -25 : vp.y);
+  if (!Number.isFinite(vs) || vs <= 0) throw new Error(tr('viewport.size 必须大于 0', 'viewport.size must be greater than 0'));
+  if (!Number.isFinite(vx) || !Number.isFinite(vy)) throw new Error(tr('viewport.x / y 必须是数字', 'viewport.x / y must be numbers'));
+
+  const offsets = {};
+  for (const v of views) {
+    offsets[v.id] = {};
+    for (const l of layers) {
+      let pair = raw.offsets && raw.offsets[v.id] && raw.offsets[v.id][l.id];
+      if (!Array.isArray(pair) || pair.length !== 2 || !Number.isFinite(Number(pair[0])) || !Number.isFinite(Number(pair[1]))) {
+        pair = [0, 0];
+      }
+      offsets[v.id][l.id] = [Number(pair[0]), Number(pair[1])];
+    }
+  }
+
+  const findRole = (...names) => {
+    for (const n of names) {
+      const hit = layers.find(l => l.id.toLowerCase() === n);
+      if (hit) return hit.id;
+    }
+    return null;
+  };
+  const rr = (raw.roles && typeof raw.roles === 'object') ? raw.roles : {};
+  const validRole = v => (typeof v === 'string' && layers.some(l => l.id === v)) ? v : null;
+  const roles = {
+    body: validRole(rr.body) || findRole('body', 'torso'),
+    head: validRole(rr.head) || findRole('head', 'face'),
+    hair: validRole(rr.hair) || findRole('hair')
+  };
+
+  const defaultTitle = 'RimTAE · 角色贴图对齐编辑器';
+  const title = String(raw.title == null ? defaultTitle : raw.title).trim() || defaultTitle;
+  const titleEn = String(raw.titleEn == null || !String(raw.titleEn).trim() ? title : raw.titleEn).trim() || title;
+  return {
+    id,
+    name,
+    title,
+    titleEn,
+    subtitle: String(raw.subtitle == null ? '' : raw.subtitle).trim(),
+    subtitleEn: String(raw.subtitleEn == null ? '' : raw.subtitleEn).trim(),
+    canvas,
+    logicalScale,
+    viewport: { size: vs, x: vx, y: vy },
+    views,
+    layers,
+    offsets,
+    roles,
+    recommendedFolder: String(raw.recommendedFolder == null ? '' : raw.recommendedFolder).trim()
+  };
+}
+
+let preset;
+let BASE, C, VS, VX, VY, VIEWS, LAYERS, VIEW_LABEL, LAYER_LABEL, OFF, MIN_SIZE, MAX_SIZE;
+
+function localizedPresetLabel(item) {
+  return (LANG === 'en' && item.labelEn) ? item.labelEn : item.label;
+}
+function refreshPresetLabels() {
+  VIEW_LABEL = Object.fromEntries(VIEWS.map(v => [v.id, localizedPresetLabel(v)]));
+  LAYER_LABEL = Object.fromEntries(LAYERS.map(l => [l.id, localizedPresetLabel(l)]));
+}
+
+function preferredLayerId() {
+  const order = [preset.roles.hair, preset.roles.head, preset.roles.body].filter(Boolean);
+  for (const id of order) if (LAYERS.some(l => l.id === id)) return id;
+  return LAYERS[0].id;
+}
+
+function bindPresetGlobals(p) {
+  preset = p;
+  BASE = p.canvas;
+  C = p.logicalScale;
+  VS = p.viewport.size;
+  VX = p.viewport.x;
+  VY = p.viewport.y;
+  VIEWS = p.views;
+  LAYERS = p.layers;
+  refreshPresetLabels();
+  OFF = p.offsets;
+  MIN_SIZE = Math.max(16, Math.round(BASE * 0.5));
+  MAX_SIZE = Math.max(MIN_SIZE + 1, Math.round(BASE * 1.5));
+}
+
+bindPresetGlobals(normalizePreset(DEFAULT_PRESET));
+
+/* ============================================================
+   状态
+   ============================================================ */
+const state = {
+  view: VIEWS[0].id,
+  selected: preferredLayerId(),
+  mode: 'compose',        // compose | raw
+  images: {},             // `${layer}_${view}` -> { img, name, bbox, alpha }
+  xf: {},                 // `${layer}_${view}` -> { size, tx, ty }  都是 raw px
+  onlySelected: false,
+  showBases: true,
+  showBounds: false,
+  history: [],
+  future: []
+};
+
+const $ = id => document.getElementById(id);
+const canvas = $('mainCanvas');
+const ctx = canvas.getContext('2d');
+const rawPreview = $('rawPreview');
+const rpCtx = rawPreview.getContext('2d');
+const bboxScratch = document.createElement('canvas');
+bboxScratch.width = BASE; bboxScratch.height = BASE;
+const bboxScratchCtx = bboxScratch.getContext('2d', { willReadFrequently: true });
+const bboxCache = new Map();
+
+function keyOf(layer = state.selected, view = state.view) { return layer + '_' + view; }
+function getItem(layer = state.selected, view = state.view) { return state.images[keyOf(layer, view)]; }
+function getXf(layer = state.selected, view = state.view) {
+  const k = keyOf(layer, view);
+  if (!state.xf[k]) state.xf[k] = { size: BASE, tx: 0, ty: 0 };
+  return state.xf[k];
+}
+function isChanged(layer, view = state.view) {
+  const xf = state.xf[keyOf(layer, view)];
+  return !!xf && (xf.size !== BASE || xf.tx !== 0 || xf.ty !== 0);
+}
+function changedCount() {
+  let n = 0;
+  for (const v of VIEWS) for (const l of LAYERS) if (getItem(l.id, v.id) && isChanged(l.id, v.id)) n++;
+  return n;
+}
+function loadedCount() { return Object.keys(state.images).length; }
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3400);
+}
+function fnum(v, digits = 2) {
+  return String(Number(Number(v).toFixed(digits)));
+}
+
+/* ============================================================
+   文件加载
+   ============================================================ */
+function parseFileName(name) {
+  const layerAlt = LAYERS.map(l => escRegExp(l.id)).sort((a, b) => b.length - a.length).join('|');
+  const viewAlt = VIEWS.map(v => escRegExp(v.id)).sort((a, b) => b.length - a.length).join('|');
+  const re = new RegExp('(?:^|[^A-Za-z0-9])(' + layerAlt + ')[_-](' + viewAlt + ')\\.(?:png|webp|jpe?g)$', 'i');
+  const m = name.match(re);
+  if (!m) return null;
+  const layer = LAYERS.find(l => l.id.toLowerCase() === m[1].toLowerCase()).id;
+  const view = VIEWS.find(v => v.id.toLowerCase() === m[2].toLowerCase()).id;
+  return { layer, view };
+}
+
+function loadImageFromFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(tr('图片读取失败：', 'Failed to read image: ') + file.name)); };
+    img.src = url;
+  });
+}
+
+function readTextFile(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result || ''));
+    fr.onerror = () => reject(new Error(tr('文件读取失败：', 'Failed to read file: ') + file.name));
+    fr.readAsText(file, 'utf-8');
+  });
+}
+
+function analyzeImage(img) {
+  const tmp = document.createElement('canvas');
+  tmp.width = BASE; tmp.height = BASE;
+  const t = tmp.getContext('2d', { willReadFrequently: true });
+  t.imageSmoothingEnabled = true;
+  t.imageSmoothingQuality = 'high';
+  t.drawImage(img, 0, 0, BASE, BASE);
+  const d = t.getImageData(0, 0, BASE, BASE).data;
+  const alpha = new Uint8Array(BASE * BASE);
+  let x0 = BASE, y0 = BASE, x1 = -1, y1 = -1;
+  for (let y = 0; y < BASE; y++) {
+    for (let x = 0; x < BASE; x++) {
+      const a = d[(y * BASE + x) * 4 + 3];
+      alpha[y * BASE + x] = a;
+      if (a > 8) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  let bbox = null;
+  if (x1 >= 0) {
+    bbox = { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  }
+  return { bbox, alpha };
+}
+
+function isIgnoredFile(file) {
+  const rel = file.webkitRelativePath || '';
+  if (rel) {
+    const parts = rel.split('/');
+    if (parts.some(seg => /^backup_/i.test(seg) || seg === '__MACOSX' || seg === '.git')) return true;
+  }
+  return /^\._/.test(file.name);
+}
+
+async function handleFiles(fileList) {
+  if (loadedCount() && changedCount() > 0) {
+    if (!window.confirm(tr('加载新的贴图会清空当前未导出的修改，确定继续吗？', 'Loading new textures will discard unexported changes. Continue?'))) return;
+  }
+  const files = Array.from(fileList || []);
+  const parsed = [], unknown = [], ignored = [];
+  for (const f of files) {
+    if (isIgnoredFile(f)) { ignored.push(f.name); continue; }
+    const p = parseFileName(f.name);
+    if (p) parsed.push({ file: f, ...p, depth: (f.webkitRelativePath || f.name).split('/').length });
+    else unknown.push(f.name);
+  }
+  if (!parsed.length) {
+    toast(tr(
+      `没有识别到符合当前预设文件名规则的图片（需要包含 ${LAYERS.map(l => l.id).join(' / ')} 与 ${VIEWS.map(v => v.id).join(' / ')}）`,
+      `No images match the current preset naming rule (names must contain ${LAYERS.map(l => l.id).join(' / ')} and ${VIEWS.map(v => v.id).join(' / ')})`
+    ));
+    return;
+  }
+  parsed.sort((a, b) => a.depth - b.depth || a.file.name.localeCompare(b.file.name));
+  const chosen = [], seenKeys = new Set(), duplicates = [];
+  for (const p of parsed) {
+    const k = keyOf(p.layer, p.view);
+    if (seenKeys.has(k)) { duplicates.push(p.file.name); continue; }
+    seenKeys.add(k);
+    chosen.push(p);
+  }
+
+  state.images = {};
+  state.xf = {};
+  state.history = []; state.future = [];
+  bboxCache.clear();
+
+  let loaded = 0;
+  const badSize = [], failed = [];
+  for (const { file, layer, view } of chosen) {
+    try {
+      const img = await loadImageFromFile(file);
+      if (img.naturalWidth !== BASE || img.naturalHeight !== BASE) {
+        badSize.push(file.name + tr('（', ' (') + img.naturalWidth + '×' + img.naturalHeight + tr('）', ')'));
+        continue;
+      }
+      const meta = analyzeImage(img);
+      const k = keyOf(layer, view);
+      state.images[k] = { img, name: file.name, bbox: meta.bbox, alpha: meta.alpha };
+      state.xf[k] = { size: BASE, tx: 0, ty: 0 };
+      loaded++;
+    } catch (err) {
+      console.error(err);
+      failed.push(file.name);
+    }
+  }
+
+  if (!getItem()) {
+    const firstKey = Object.keys(state.images)[0];
+    if (firstKey) {
+      const [layer, view] = firstKey.split('_');
+      state.selected = layer; state.view = view;
+    }
+  }
+  if (!getItem()) {
+    const pref = preferredLayerId();
+    for (const v of VIEWS) {
+      if (getItem(pref, v.id)) { state.selected = pref; state.view = v.id; break; }
+    }
+  }
+
+  renderAll();
+  const notes = [];
+  if (loaded) notes.push(tr(`已加载 ${loaded}/${LAYERS.length * VIEWS.length} 张贴图`, `Loaded ${loaded}/${LAYERS.length * VIEWS.length} textures`));
+  if (badSize.length) notes.push(tr(`跳过尺寸不符 ${badSize.length} 张（需 ${BASE}×${BASE}）：${badSize.slice(0, 3).join('、')}`, `Skipped ${badSize.length} mismatched size(s) (need ${BASE}×${BASE}): ${badSize.slice(0, 3).join(', ')}`));
+  if (duplicates.length) notes.push(tr(`忽略重复 ${duplicates.length} 张`, `Ignored ${duplicates.length} duplicate(s)`));
+  if (failed.length) notes.push(tr(`读取失败 ${failed.length} 张`, `Failed to read ${failed.length} file(s)`));
+  if (unknown.length) notes.push(tr(`忽略未识别 ${unknown.length} 个文件`, `Ignored ${unknown.length} unrecognized file(s)`));
+  if (!loaded) notes.unshift(tr('未能加载任何贴图', 'No textures were loaded'));
+  toast(notes.join(tr('；', '; ')));
+}
+
+/* ============================================================
+   几何计算
+   ============================================================ */
+// 精确计算“整图等比缩放 + 平移”后在画布内的可见 bbox（与实际导出一致）
+function exactVisibleBBox(layer = state.selected, view = state.view) {
+  const item = getItem(layer, view);
+  if (!item) return null;
+  const xf = getXf(layer, view);
+  const ck = keyOf(layer, view) + '|' + xf.size + '|' + xf.tx + '|' + xf.ty;
+  if (bboxCache.has(ck)) return bboxCache.get(ck);
+  bboxScratchCtx.setTransform(1, 0, 0, 1, 0, 0);
+  bboxScratchCtx.clearRect(0, 0, BASE, BASE);
+  bboxScratchCtx.imageSmoothingEnabled = true;
+  bboxScratchCtx.imageSmoothingQuality = 'high';
+  bboxScratchCtx.drawImage(item.img, xf.tx, xf.ty, xf.size, xf.size);
+  const d = bboxScratchCtx.getImageData(0, 0, BASE, BASE).data;
+  let x0 = BASE, y0 = BASE, x1 = -1, y1 = -1;
+  for (let y = 0; y < BASE; y++) {
+    for (let x = 0; x < BASE; x++) {
+      if (d[(y * BASE + x) * 4 + 3] > 8) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  let res = null;
+  if (x1 >= 0) {
+    res = { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  }
+  if (bboxCache.size > 240) bboxCache.clear();
+  bboxCache.set(ck, res);
+  return res;
+}
+function layerVisibleLocalBBox(layer = state.selected, view = state.view) {
+  return exactVisibleBBox(layer, view);
+}
+function layerCompBBox(layer = state.selected, view = state.view) {
+  const vis = layerVisibleLocalBBox(layer, view);
+  if (!vis) return null;
+  const off = OFF[view][layer];
+  return {
+    x0: off[0] + vis.x0, y0: off[1] + vis.y0,
+    x1: off[0] + vis.x1, y1: off[1] + vis.y1,
+    w: vis.w, h: vis.h, cx: off[0] + vis.cx, cy: off[1] + vis.cy
+  };
+}
+function alphaAt(layer, view, lx, ly) {
+  const item = getItem(layer, view);
+  if (!item) return false;
+  const xf = getXf(layer, view);
+  if (lx < 0 || ly < 0 || lx >= BASE || ly >= BASE) return false;
+  const sx = Math.floor((lx - xf.tx) * BASE / xf.size);
+  const sy = Math.floor((ly - xf.ty) * BASE / xf.size);
+  if (sx < 0 || sy < 0 || sx >= BASE || sy >= BASE) return false;
+  return item.alpha[sy * BASE + sx] > 8;
+}
+function hitLayerAtComp(cx, cy) {
+  for (let i = LAYERS.length - 1; i >= 0; i--) {
+    const layer = LAYERS[i].id;
+    if (!getItem(layer)) continue;
+    const off = OFF[state.view][layer];
+    const lx = cx - off[0], ly = cy - off[1];
+    if (alphaAt(layer, state.view, lx, ly)) return layer;
+  }
+  return null;
+}
+
+/* ============================================================
+   状态修改
+   ============================================================ */
+function snapshotXf() { return JSON.stringify(state.xf); }
+function pushHistory() {
+  state.history.push(snapshotXf());
+  if (state.history.length > 80) state.history.shift();
+  state.future = [];
+  updateHistoryButtons();
+}
+function undo() {
+  if (!state.history.length) return;
+  state.future.push(snapshotXf());
+  state.xf = JSON.parse(state.history.pop());
+  bboxCache.clear();
+  renderAll();
+}
+function redo() {
+  if (!state.future.length) return;
+  state.history.push(snapshotXf());
+  state.xf = JSON.parse(state.future.pop());
+  bboxCache.clear();
+  renderAll();
+}
+function updateHistoryButtons() {
+  $('btnUndo').disabled = state.history.length === 0;
+  $('btnRedo').disabled = state.future.length === 0;
+}
+
+// 等比缩放到 newSize，保持当前内容 bbox 中心不变
+function scaleLayerKeepingContentCenter(layer, view, newSize) {
+  const item = getItem(layer, view);
+  if (!item || !item.bbox) return;
+  const xf = getXf(layer, view);
+  const oldSc = xf.size / BASE;
+  const anchorX = xf.tx + item.bbox.cx * oldSc;
+  const anchorY = xf.ty + item.bbox.cy * oldSc;
+  const size = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(newSize)));
+  const sc = size / BASE;
+  xf.size = size;
+  xf.tx = Math.round(anchorX - item.bbox.cx * sc);
+  xf.ty = Math.round(anchorY - item.bbox.cy * sc);
+}
+// 整张图中心平移（逻辑 px）→ tx/ty
+function setCenterShiftLogical(layer, view, dxLog, dyLog) {
+  const xf = getXf(layer, view);
+  const cxRaw = BASE / 2 + dxLog * C;
+  const cyRaw = BASE / 2 + dyLog * C;
+  xf.tx = Math.round(cxRaw - xf.size / 2);
+  xf.ty = Math.round(cyRaw - xf.size / 2);
+}
+function centerShiftLogical(xf) {
+  return [
+    (xf.tx + xf.size / 2 - BASE / 2) / C,
+    (xf.ty + xf.size / 2 - BASE / 2) / C
+  ];
+}
+
+/* ============================================================
+   绘制：主画布
+   ============================================================ */
+function backgroundColor(ctx2, w, h) {
+  ctx2.setTransform(1, 0, 0, 1, 0, 0);
+  ctx2.fillStyle = '#4f5949';
+  ctx2.fillRect(0, 0, w, h);
+}
+function drawChecker(ctx2, w, h, cell, c1, c2) {
+  for (let y = 0; y < h; y += cell) {
+    for (let x = 0; x < w; x += cell) {
+      ctx2.fillStyle = ((x / cell + y / cell) % 2 === 0) ? c1 : c2;
+      ctx2.fillRect(x, y, cell, cell);
+    }
+  }
+}
+
+function drawGuide(ctx2, x1, y1, x2, y2, color, label) {
+  ctx2.save();
+  ctx2.strokeStyle = color; ctx2.lineWidth = 1.8; ctx2.setLineDash([10, 7]);
+  ctx2.beginPath(); ctx2.moveTo(x1, y1); ctx2.lineTo(x2, y2); ctx2.stroke();
+  if (label) {
+    ctx2.setLineDash([]);
+    ctx2.font = '600 16px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+    ctx2.textBaseline = 'bottom';
+    const tw = ctx2.measureText(label).width;
+    const tx = Math.max(VX + 6, Math.min(VX + VS - tw - 16, x1 + 6));
+    const ty = Math.max(VY + 20, y1 - 4);
+    ctx2.fillStyle = 'rgba(15,19,13,.72)';
+    ctx2.fillRect(tx - 4, ty - 16, tw + 8, 20);
+    ctx2.fillStyle = color;
+    ctx2.fillText(label, tx, ty);
+  }
+  ctx2.restore();
+}
+
+function drawCompose() {
+  const W = canvas.width, H = canvas.height;
+  backgroundColor(ctx, W, H);
+  const s = W / VS;
+  ctx.setTransform(s, 0, 0, s, -VX * s, -VY * s);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  // 细网格（10 逻辑 px = 10 × C raw，若无法整除则回退到 C*10）
+  const gridStep = C * 10;
+  ctx.strokeStyle = 'rgba(255,255,255,.055)';
+  ctx.lineWidth = 1;
+  const gx0 = Math.ceil(VX / gridStep) * gridStep, gy0 = Math.ceil(VY / gridStep) * gridStep;
+  for (let x = gx0; x <= VX + VS; x += gridStep) {
+    ctx.beginPath(); ctx.moveTo(x, VY); ctx.lineTo(x, VY + VS); ctx.stroke();
+  }
+  for (let y = gy0; y <= VY + VS; y += gridStep) {
+    ctx.beginPath(); ctx.moveTo(VX, y); ctx.lineTo(VX + VS, y); ctx.stroke();
+  }
+
+  // 图层（按预设顺序由底到顶），每个图层裁剪到自己的画布边界
+  for (const l of LAYERS) {
+    const layer = l.id;
+    if (state.onlySelected && layer !== state.selected) continue;
+    const item = getItem(layer);
+    if (!item) continue;
+    const xf = getXf(layer);
+    const off = OFF[state.view][layer];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(off[0], off[1], BASE, BASE);
+    ctx.clip();
+    ctx.drawImage(item.img, off[0] + xf.tx, off[1] + xf.ty, xf.size, xf.size);
+    ctx.restore();
+  }
+
+  // 参考基线（根据预设角色对应的可见 bbox 计算；非角色图层自动跳过）
+  if (state.showBases) {
+    const headLayer = preset.roles.head, hairLayer = preset.roles.hair, bodyLayer = preset.roles.body;
+    const hb = headLayer ? layerCompBBox(headLayer) : null;
+    const hair = hairLayer ? layerCompBBox(hairLayer) : null;
+    const body = bodyLayer ? layerCompBBox(bodyLayer) : null;
+    const xL = VX + 10, xR = VX + VS - 10;
+    if (hair) drawGuide(ctx, xL, hair.y0, xR, hair.y0, '#8fc9ff', tr('发顶', 'Hair top'));
+    if (hb) {
+      drawGuide(ctx, xL, hb.y0, xR, hb.y0, '#55dcff', tr('头顶', 'Head top'));
+      drawGuide(ctx, xL, hb.y1 + 1, xR, hb.y1 + 1, '#ffd24a', tr('下巴', 'Chin'));
+      drawGuide(ctx, hb.cx, VY + 10, hb.cx, VY + VS - 10, '#55dcff', tr('头中线', 'Head center'));
+    }
+    if (body) drawGuide(ctx, xL, body.y1 + 1, xR, body.y1 + 1, '#ff7171', tr('腿部', 'Legs'));
+  }
+
+  // 选中层贴图边界
+  const selOff = OFF[state.view][state.selected];
+  if (state.showBounds && getItem()) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(126,225,255,.95)';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([12, 8]);
+    ctx.strokeRect(selOff[0], selOff[1], BASE, BASE);
+    ctx.setLineDash([]);
+    ctx.font = '600 15px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+    ctx.fillStyle = 'rgba(126,225,255,.96)';
+    ctx.fillText(tr(BASE + ' 贴图边界', BASE + ' texture bounds'), selOff[0] + 8, selOff[1] + 22);
+    ctx.restore();
+  }
+
+  // 选中层框 + 右下角缩放把手
+  const bb = layerCompBBox(state.selected);
+  if (bb) {
+    ctx.save();
+    ctx.strokeStyle = '#ffb347';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([11, 6]);
+    ctx.strokeRect(bb.x0, bb.y0, Math.max(2, bb.x1 - bb.x0), Math.max(2, bb.y1 - bb.y0));
+    ctx.setLineDash([]);
+    const hs = 7;
+    ctx.fillStyle = '#ffb347';
+    ctx.strokeStyle = '#1b2118';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.rect(bb.x1 - hs, bb.y1 - hs, hs * 2, hs * 2);
+    ctx.fill(); ctx.stroke();
+    const text = LAYER_LABEL[state.selected] + (isChanged(state.selected) ? tr('（已修改）', ' (modified)') : '');
+    ctx.font = '700 16px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+    ctx.textBaseline = 'bottom';
+    const tw = ctx.measureText(text).width;
+    const ty = Math.max(VY + 22, bb.y0 - 7);
+    ctx.fillStyle = 'rgba(15,19,13,.76)';
+    ctx.fillRect(bb.x0 + 2, ty - 17, tw + 10, 21);
+    ctx.fillStyle = '#ffd28f';
+    ctx.fillText(text, bb.x0 + 7, ty);
+    ctx.restore();
+  }
+
+  // 视口外框
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,.12)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(VX, VY, VS, VS);
+  ctx.restore();
+}
+
+function drawRawMain() {
+  const W = canvas.width, H = canvas.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  drawChecker(ctx, W, H, 24, '#293228', '#303b2f');
+  const s = W / BASE;
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  const item = getItem();
+  if (!item) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = 'rgba(255,255,255,.6)';
+    ctx.font = '600 36px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(tr('当前选中层未加载', 'Selected layer not loaded'), W / 2, H / 2);
+    ctx.textAlign = 'start';
+    return;
+  }
+  const xf = getXf();
+  ctx.drawImage(item.img, xf.tx, xf.ty, xf.size, xf.size);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2; ctx.setLineDash([]);
+  ctx.strokeRect(1, 1, BASE - 2, BASE - 2);
+  ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(BASE / 2, 0); ctx.lineTo(BASE / 2, BASE); ctx.moveTo(0, BASE / 2); ctx.lineTo(BASE, BASE / 2); ctx.stroke();
+  ctx.restore();
+}
+
+function drawMain() {
+  if (state.mode === 'raw') drawRawMain();
+  else drawCompose();
+}
+
+function drawRawPreview() {
+  const W = rawPreview.width, H = rawPreview.height;
+  rpCtx.setTransform(1, 0, 0, 1, 0, 0);
+  drawChecker(rpCtx, W, H, 16, '#2a3329', '#333f31');
+  const item = getItem();
+  if (!item) {
+    rpCtx.fillStyle = 'rgba(255,255,255,.55)';
+    rpCtx.font = '600 22px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+    rpCtx.textAlign = 'center';
+    rpCtx.fillText(tr('未加载', 'Not loaded'), W / 2, H / 2 + 8);
+    rpCtx.textAlign = 'start';
+    return;
+  }
+  const xf = getXf();
+  rpCtx.imageSmoothingEnabled = true;
+  rpCtx.imageSmoothingQuality = 'high';
+  rpCtx.drawImage(item.img, xf.tx, xf.ty, xf.size, xf.size);
+  rpCtx.strokeStyle = 'rgba(255,255,255,.35)';
+  rpCtx.lineWidth = 2;
+  rpCtx.strokeRect(1, 1, W - 2, H - 2);
+}
+
+/* ============================================================
+   UI 同步
+   ============================================================ */
+function renderTabs() {
+  const vt = $('viewTabs');
+  vt.innerHTML = '';
+  for (const v of VIEWS) {
+    const b = document.createElement('button');
+    b.className = 'tab' + (state.view === v.id ? ' active' : '');
+    const n = LAYERS.filter(l => getItem(l.id, v.id)).length;
+    const mod = LAYERS.some(l => getItem(l.id, v.id) && isChanged(l.id, v.id));
+    b.appendChild(document.createTextNode(VIEW_LABEL[v.id] + ' ' + v.id + (n ? '' : tr(' · 未加载', ' · not loaded'))));
+    if (mod) {
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      b.appendChild(dot);
+    }
+    b.onclick = () => { state.view = v.id; renderAll(); };
+    vt.appendChild(b);
+  }
+  document.querySelectorAll('#modeSeg button').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === state.mode);
+  });
+
+  const lt = $('layerTabs');
+  lt.innerHTML = '';
+  for (const l of LAYERS) {
+    const loaded = !!getItem(l.id);
+    const b = document.createElement('button');
+    b.className = 'layer-btn' + (state.selected === l.id ? ' active' : '') + (loaded ? '' : ' missing');
+    b.textContent = LAYER_LABEL[l.id] + ' ' + l.id + (loaded && isChanged(l.id) ? ' •' : '');
+    b.onclick = () => { state.selected = l.id; renderAll(); };
+    lt.appendChild(b);
+  }
+}
+
+function syncControls() {
+  const item = getItem();
+  const has = !!item;
+  $('selLabel').textContent = VIEW_LABEL[state.view] + ' · ' + LAYER_LABEL[state.selected] + '（' + state.selected + '）' + (has ? '' : tr(' · 未加载', ' · not loaded'));
+  const controlsDisabled = !has;
+  ['scaleRange', 'dxInput', 'dyInput', 'btnResetLayer', 'btnExportPng'].forEach(id => $(id).disabled = controlsDisabled);
+  const noLoaded = loadedCount() === 0;
+  const noChanges = changedCount() === 0;
+  $('btnExportJson').disabled = noLoaded;
+  $('btnResetAll').disabled = noLoaded;
+  $('btnExportChanged').disabled = noLoaded || noChanges;
+  $('btnExportZip').disabled = noLoaded || noChanges;
+  $('btnSaveDir').disabled = noLoaded || noChanges;
+  updateHistoryButtons();
+
+  if (!has) {
+    $('scaleVal').textContent = '—';
+    $('bboxReadout').textContent = tr('当前选中层未加载。', 'Selected layer is not loaded.');
+    return;
+  }
+  const xf = getXf();
+  const pct = xf.size / BASE * 100;
+  $('scaleRange').value = String(Math.max(50, Math.min(150, pct)));
+  $('scaleVal').textContent = pct.toFixed(2) + '%';
+  const cs = centerShiftLogical(xf);
+  if (document.activeElement !== $('dxInput')) $('dxInput').value = fnum(cs[0], 2);
+  if (document.activeElement !== $('dyInput')) $('dyInput').value = fnum(cs[1], 2);
+
+  const vis = layerVisibleLocalBBox();
+  if (!vis) {
+    $('bboxReadout').textContent = tr(
+      `当前 ${BASE} 画布内已无可见内容（内容被移出边界）。`,
+      `No visible content remains inside the ${BASE} canvas (content moved out of bounds).`
+    );
+  } else {
+    const wlog = vis.w / C, hlog = vis.h / C;
+    const cxlog = vis.cx / C, cylog = vis.cy / C;
+    $('bboxReadout').innerHTML = tr(
+      '可见内容 bbox：<b>' + wlog.toFixed(2) + ' × ' + hlog.toFixed(2) + ' px</b>（逻辑）<br>' +
+      '中心 (' + cxlog.toFixed(2) + ', ' + cylog.toFixed(2) + ') · 原始像素 (' +
+      Math.round(vis.x0) + ',' + Math.round(vis.y0) + ')–(' + Math.round(vis.x1) + ',' + Math.round(vis.y1) + ')<br>' +
+      '整图等比缩放 + 整体平移：仅整张 ' + BASE + ' 图片变换，无局部变形',
+      'Visible content bbox: <b>' + wlog.toFixed(2) + ' × ' + hlog.toFixed(2) + ' px</b> (logical)<br>' +
+      'Center (' + cxlog.toFixed(2) + ', ' + cylog.toFixed(2) + ') · Source pixels (' +
+      Math.round(vis.x0) + ',' + Math.round(vis.y0) + ')–(' + Math.round(vis.x1) + ',' + Math.round(vis.y1) + ')<br>' +
+      'Whole-image uniform scale + translate: only the entire ' + BASE + ' image is transformed, no local warping'
+    );
+  }
+}
+
+function renderStatus() {
+  const n = loadedCount();
+  const total = LAYERS.length * VIEWS.length;
+  $('emptyHint').style.display = n ? 'none' : 'flex';
+  if (!n) { $('statusLine').textContent = tr('尚未加载贴图', 'No textures loaded yet'); return; }
+  const mods = [];
+  for (const v of VIEWS) for (const l of LAYERS) if (getItem(l.id, v.id) && isChanged(l.id, v.id)) mods.push(VIEW_LABEL[v.id] + '·' + LAYER_LABEL[l.id]);
+  $('statusLine').textContent = tr(
+    '已加载 ' + n + '/' + total + ' 张贴图 · 当前：' + VIEW_LABEL[state.view] + ' · ' +
+    LAYER_LABEL[state.selected] + (mods.length ? ' · 已修改 ' + mods.length + ' 层（' + mods.join('、') + '）' : ' · 尚未修改任何层'),
+    'Loaded ' + n + '/' + total + ' textures · Current: ' + VIEW_LABEL[state.view] + ' · ' +
+    LAYER_LABEL[state.selected] + (mods.length ? ' · Modified ' + mods.length + ' layer(s) (' + mods.join(', ') + ')' : ' · No layers modified yet')
+  );
+}
+
+function resizeForPreset() {
+  bboxScratch.width = BASE; bboxScratch.height = BASE;
+  rawPreview.width = BASE; rawPreview.height = BASE;
+  bboxCache.clear();
+}
+
+function updatePresetUI() {
+  const title = (LANG === 'en' && preset.titleEn) ? preset.titleEn : preset.title;
+  document.title = title + ' · ' + preset.name;
+  $('appTitle').textContent = title;
+  const subtitle = (LANG === 'en' && preset.subtitleEn) ? preset.subtitleEn : preset.subtitle;
+  $('presetSubtitle').textContent = preset.name + ' · ' + (subtitle || tr(
+    BASE + '×' + BASE + ' 整张图片等比缩放 + 整体平移（不做局部变形）',
+    BASE + '×' + BASE + ' whole-image uniform scale + translate (no local warping)'
+  ));
+  $('emptyFolderHint').textContent = preset.recommendedFolder || tr('选择包含贴图的文件夹（文件名规则见下）', 'Choose the folder containing your textures (naming rules below)');
+  $('emptyNamingHint').textContent = tr(
+    '文件名需包含：' + LAYERS.map(l => l.id).join(' / ') + ' × ' + VIEWS.map(v => v.id).join(' / ') +
+    '（例如 ' + LAYERS[0].id + '_' + VIEWS[0].id + '.png；统一 ' + BASE + '×' + BASE + ' 透明 PNG，也支持 JPG/WebP）；也可以直接把图片拖进窗口。',
+    'File names must contain: ' + LAYERS.map(l => l.id).join(' / ') + ' × ' + VIEWS.map(v => v.id).join(' / ') +
+    ' (e.g. ' + LAYERS[0].id + '_' + VIEWS[0].id + '.png; all ' + BASE + '×' + BASE + ' transparent PNGs, JPG/WebP also supported). You can also drop images straight into the window.'
+  );
+  $('presetInfo').textContent = preset.name + '\n' +
+    BASE + '×' + BASE + ' · ' + tr(
+      VIEWS.length + ' 视角 × ' + LAYERS.length + ' 图层 · 1 逻辑 px = ' + C + ' px · 缩放范围 ' + MIN_SIZE + '–' + MAX_SIZE + ' px',
+      VIEWS.length + ' view(s) × ' + LAYERS.length + ' layer(s) · 1 logical px = ' + C + ' px · scale range ' + MIN_SIZE + '–' + MAX_SIZE + ' px'
+    );
+  $('helpFolderPath').textContent = preset.recommendedFolder || tr('角色贴图所在文件夹', 'folder containing the character textures');
+  renderHelp();
+  $('chkBases').parentElement.style.display = (preset.roles.head || preset.roles.hair || preset.roles.body) ? '' : 'none';
+  const cl = document.getElementById('chkBoundsLabel');
+  if (cl) cl.textContent = tr(`选中层 ${BASE} 边界`, `Selected layer ${BASE} bounds`);
+}
+
+function renderHelp() {
+  const list = document.getElementById('helpList');
+  if (!list) return;
+  const folder = escHtml(preset.recommendedFolder || 'OT_OverlimitResearcher');
+  if (LANG === 'en') {
+    list.innerHTML =
+      `<li>Click “Load folder” to choose the texture directory, or “Load files” to multi-select. OT preset folder: <code id="helpFolderPath">${folder}</code>.</li>` +
+      `<li>In “Compose view”, drag any layer = <b>translate the whole image</b>; drag the orange corner handle or use the scale slider = <b>uniformly scale the whole image</b>. No local warping.</li>` +
+      `<li>“Export JSON” saves the parameters; import that JSON on any computer to resume editing.</li>` +
+      `<li>Write back: ① “Export bundle ZIP” and extract over the textures (all browsers); ② in Chromium, “Save directly to texture folder” (auto-backup before writing); ③ or pair the JSON with <code>tools/apply_adjustments.py</code> (Windows / macOS / Linux, premultiplied LANCZOS, most consistent).</li>`;
+  } else {
+    list.innerHTML =
+      `<li>点「加载文件夹」选择贴图目录，或点「加载贴图」多选。OT 预设目录：<code id="helpFolderPath">${folder}</code>。</li>` +
+      `<li>在「游戏合成」画面里拖动任意图层＝<b>整张图片整体平移</b>；拖动橙色小方块或使用缩放滑杆＝<b>整张图片等比缩放</b>，不做局部变形。</li>` +
+      `<li>「导出 JSON」可保存参数，并在任何电脑上通过「导入 JSON」恢复后继续调整。</li>` +
+      `<li>写回贴图：①「导出修改包 ZIP」解压覆盖（所有浏览器）；② Chromium 内核可「直接保存到贴图文件夹」（写入前自动备份）；③ 也可用 JSON 配合 <code>tools/apply_adjustments.py</code>（Windows / macOS / Linux，预乘 LANCZOS 结果最稳定）。</li>`;
+  }
+}
+
+function applyNewPreset(raw) {
+  if (loadedCount() && changedCount() > 0) {
+    if (!window.confirm(tr('切换预设会清空当前已加载贴图与未导出的修改，确定继续吗？', 'Switching presets will discard loaded textures and unexported changes. Continue?'))) return false;
+  }
+  let next;
+  try { next = normalizePreset(raw); } catch (err) { toast(tr('预设无效：', 'Invalid preset: ') + err.message); return false; }
+  bindPresetGlobals(next);
+  resizeForPreset();
+  state.view = VIEWS[0].id;
+  state.selected = preferredLayerId();
+  state.mode = 'compose';
+  state.images = {}; state.xf = {}; state.history = []; state.future = [];
+  state.onlySelected = false; state.showBases = true; state.showBounds = false;
+  $('chkOnly').checked = false; $('chkBases').checked = true; $('chkBounds').checked = false;
+  updatePresetUI();
+  renderAll();
+  return true;
+}
+
+function renderAll() {
+  drawMain();
+  drawRawPreview();
+  renderTabs();
+  syncControls();
+  renderStatus();
+}
+
+let langPrepared = false;
+function applyStaticText() {
+  const els = document.querySelectorAll('[data-en]');
+  els.forEach(el => {
+    if (!langPrepared && !el.hasAttribute('data-zh')) el.setAttribute('data-zh', el.textContent);
+    el.textContent = LANG === 'en' ? el.getAttribute('data-en') : el.getAttribute('data-zh');
+  });
+  document.querySelectorAll('[data-en-title]').forEach(el => {
+    if (!el.hasAttribute('data-zh-title')) el.setAttribute('data-zh-title', el.getAttribute('title') || '');
+    el.setAttribute('title', LANG === 'en' ? el.getAttribute('data-en-title') : el.getAttribute('data-zh-title'));
+  });
+  const hint = document.getElementById('helpHint');
+  if (hint) hint.textContent = LANG === 'en'
+    ? 'Arrow keys: 0.25 logical px per press; Shift + Arrow: 1 logical px; Ctrl/⌘ + Z undo, Ctrl/⌘ + Shift + Z redo. X/Y values are offsets of the whole image center from its original position.'
+    : '方向键：每次 0.25 逻辑 px；Shift + 方向键：每次 1 逻辑 px；Ctrl/⌘ + Z 撤销，Ctrl/⌘ + Shift + Z 重做。数值里的 X/Y 指整张图片中心相对原始位置的偏移。';
+  langPrepared = true;
+}
+function updateLangSwitch() {
+  const zh = document.getElementById('langZh');
+  const en = document.getElementById('langEn');
+  if (!zh || !en) return;
+  zh.classList.toggle('active', LANG === 'zh');
+  en.classList.toggle('active', LANG === 'en');
+  zh.setAttribute('aria-pressed', LANG === 'zh' ? 'true' : 'false');
+  en.setAttribute('aria-pressed', LANG === 'en' ? 'true' : 'false');
+  zh.title = LANG === 'zh' ? '当前语言：中文' : '切换到中文';
+  en.title = LANG === 'en' ? 'Current language: English' : 'Switch to English';
+  document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-CN';
+}
+function applyLanguage() {
+  applyStaticText();
+  refreshPresetLabels();
+  updateLangSwitch();
+  updatePresetUI();
+  refreshSaveCapability();
+  renderAll();
+}
+function setLanguage(next) {
+  const lang = next === 'en' ? 'en' : 'zh';
+  if (lang === LANG) return;
+  LANG = lang;
+  try { localStorage.setItem('rimtae.lang', LANG); } catch (_) {}
+  applyLanguage();
+}
+
+/* ============================================================
+   指针交互：整图拖动 / 等比缩放（不改局部）
+   ============================================================ */
+let drag = null;
+let sliderPushed = false;
+
+function eventPoint(e) {
+  const r = canvas.getBoundingClientRect();
+  const fx = (e.clientX - r.left) / r.width;
+  const fy = (e.clientY - r.top) / r.height;
+  if (state.mode === 'raw') {
+    return { x: fx * BASE, y: fy * BASE };
+  }
+  return { x: VX + fx * VS, y: VY + fy * VS };
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  if (!getItem()) return;
+  const p = eventPoint(e);
+  let kind = null;
+  let startLayer = state.selected;
+
+  if (state.mode === 'raw') {
+    kind = 'move';
+  } else {
+    const bb = layerCompBBox(state.selected);
+    if (bb) {
+      const hx = bb.x1, hy = bb.y1;
+      if (Math.abs(p.x - hx) <= 14 && Math.abs(p.y - hy) <= 14) kind = 'scale';
+    }
+    if (!kind) {
+      const hit = hitLayerAtComp(p.x, p.y);
+      if (!hit) return;
+      state.selected = hit;
+      startLayer = hit;
+      kind = 'move';
+    }
+  }
+
+  const xf = getXf(startLayer);
+  const item = getItem(startLayer);
+  if (!item || !item.bbox) return;
+  const off = OFF[state.view][startLayer];
+  const startCompCenter = {
+    x: off[0] + xf.tx + item.bbox.cx * (xf.size / BASE),
+    y: off[1] + xf.ty + item.bbox.cy * (xf.size / BASE)
+  };
+  if (state.mode === 'raw') {
+    startCompCenter.x = xf.tx + item.bbox.cx * (xf.size / BASE);
+    startCompCenter.y = xf.ty + item.bbox.cy * (xf.size / BASE);
+  }
+  drag = {
+    kind, layer: startLayer,
+    startPoint: p,
+    startXf: { size: xf.size, tx: xf.tx, ty: xf.ty },
+    anchorLocal: {
+      x: xf.tx + item.bbox.cx * (xf.size / BASE),
+      y: xf.ty + item.bbox.cy * (xf.size / BASE)
+    },
+    startDist: Math.max(12, Math.hypot(p.x - startCompCenter.x, p.y - startCompCenter.y)),
+    pushed: false, moved: false
+  };
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  canvas.classList.add('dragging');
+  e.preventDefault();
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = eventPoint(e);
+  const item = getItem(drag.layer);
+  const xf = getXf(drag.layer);
+  if (!item || !item.bbox) return;
+  const dx = p.x - drag.startPoint.x;
+  const dy = p.y - drag.startPoint.y;
+  if (Math.abs(dx) + Math.abs(dy) < 0.01) return;
+  if (!drag.pushed) { pushHistory(); drag.pushed = true; }
+  drag.moved = true;
+  if (drag.kind === 'move') {
+    xf.tx = Math.round(drag.startXf.tx + dx);
+    xf.ty = Math.round(drag.startXf.ty + dy);
+  } else {
+    const cx = (state.mode === 'raw' ? 0 : OFF[state.view][drag.layer][0]) + drag.anchorLocal.x;
+    const cy = (state.mode === 'raw' ? 0 : OFF[state.view][drag.layer][1]) + drag.anchorLocal.y;
+    const dist = Math.max(8, Math.hypot(p.x - cx, p.y - cy));
+    const ratio = dist / drag.startDist;
+    const size = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(drag.startXf.size * ratio)));
+    const sc = size / BASE;
+    xf.size = size;
+    xf.tx = Math.round(drag.anchorLocal.x - item.bbox.cx * sc);
+    xf.ty = Math.round(drag.anchorLocal.y - item.bbox.cy * sc);
+  }
+  renderAll();
+});
+
+function endDrag(e) {
+  if (!drag) return;
+  try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  canvas.classList.remove('dragging');
+  drag = null;
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+// 键盘微调与撤销 / 重做（同时支持 Windows/Linux 的 Ctrl 与 macOS 的 Command）
+window.addEventListener('keydown', e => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+    const k = (e.key || '').toLowerCase();
+    if (k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (k === 'y') { e.preventDefault(); redo(); return; }
+  }
+  if (!getItem()) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    const step = e.shiftKey ? 4 : 1; // raw px
+    const xf = getXf();
+    pushHistory();
+    if (e.key === 'ArrowLeft') xf.tx -= step;
+    if (e.key === 'ArrowRight') xf.tx += step;
+    if (e.key === 'ArrowUp') xf.ty -= step;
+    if (e.key === 'ArrowDown') xf.ty += step;
+    renderAll();
+  }
+});
+
+/* ============================================================
+   右侧控件
+   ============================================================ */
+$('scaleRange').addEventListener('pointerdown', () => { sliderPushed = false; });
+$('scaleRange').addEventListener('keydown', () => { sliderPushed = false; });
+$('scaleRange').addEventListener('input', () => {
+  if (!getItem()) return;
+  if (!sliderPushed) { pushHistory(); sliderPushed = true; }
+  const pct = parseFloat($('scaleRange').value);
+  scaleLayerKeepingContentCenter(state.selected, state.view, BASE * pct / 100);
+  renderAll();
+});
+
+let shiftBeforeEdit = null;
+['dxInput', 'dyInput'].forEach(id => {
+  $(id).addEventListener('focus', () => { shiftBeforeEdit = snapshotXf(); });
+  $(id).addEventListener('change', () => {
+    if (!getItem()) return;
+    let dx = parseFloat($('dxInput').value);
+    let dy = parseFloat($('dyInput').value);
+    if (!isFinite(dx)) dx = 0;
+    if (!isFinite(dy)) dy = 0;
+    setCenterShiftLogical(state.selected, state.view, dx, dy);
+    const now = snapshotXf();
+    if (shiftBeforeEdit && now !== shiftBeforeEdit) {
+      state.history.push(shiftBeforeEdit);
+      if (state.history.length > 80) state.history.shift();
+      state.future = [];
+    }
+    shiftBeforeEdit = snapshotXf();
+    renderAll();
+  });
+});
+
+$('btnResetLayer').onclick = () => {
+  if (!getItem()) return;
+  pushHistory();
+  state.xf[keyOf()] = { size: BASE, tx: 0, ty: 0 };
+  bboxCache.clear();
+  renderAll();
+};
+$('btnUndo').onclick = undo;
+$('btnRedo').onclick = redo;
+$('btnResetAll').onclick = () => {
+  if (!loadedCount()) return;
+  pushHistory();
+  for (const k of Object.keys(state.images)) state.xf[k] = { size: BASE, tx: 0, ty: 0 };
+  bboxCache.clear();
+  renderAll();
+  toast(tr('已把全部图层恢复到加载时的初始位置与大小（可撤销）', 'All layers restored to their initially loaded position and size (undoable)'));
+};
+
+$('chkOnly').onchange = e => { state.onlySelected = e.target.checked; renderAll(); };
+$('chkBases').onchange = e => { state.showBases = e.target.checked; renderAll(); };
+$('chkBounds').onchange = e => { state.showBounds = e.target.checked; renderAll(); };
+$('modeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  state.mode = b.dataset.mode;
+  renderAll();
+});
+
+/* ============================================================
+   文件输入与拖拽
+   ============================================================ */
+$('fileInput').addEventListener('change', e => {
+  handleFiles(e.target.files);
+  e.target.value = '';
+});
+$('dirInput').addEventListener('change', e => {
+  handleFiles(e.target.files);
+  e.target.value = '';
+});
+window.addEventListener('dragover', e => { e.preventDefault(); });
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+});
+
+/* ============================================================
+   预设导入 / 导出
+   ============================================================ */
+$('presetInput').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await readTextFile(file));
+    if (applyNewPreset(data)) toast(tr('已载入预设：', 'Preset loaded: ') + preset.name);
+  } catch (err) {
+    console.error(err);
+    toast(tr('导入预设失败：', 'Failed to import preset: ') + err.message);
+  }
+});
+$('btnExportPreset').onclick = () => {
+  const data = cloneJson(preset);
+  data.schemaVersion = 1;
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  downloadBlob(blob, 'preset_' + preset.id + '.json');
+  toast(tr('已导出当前预设：', 'Current preset exported: ') + preset.name);
+};
+$('btnResetPreset').onclick = () => {
+  if (applyNewPreset(DEFAULT_PRESET)) toast(tr('已恢复内置预设：OT_OverlimitResearcher', 'Built-in preset restored: OT_OverlimitResearcher'));
+};
+
+/* ============================================================
+   导出：JSON / PNG / ZIP / 直接写回
+   ============================================================ */
+function downloadBlob(blob, filename) {
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+function timestamp() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+function outputNameFor(layer, view) {
+  const item = getItem(layer, view);
+  if (item && item.name) return item.name.replace(/\.(png|webp|jpe?g)$/i, '') + '.png';
+  return (preset.id || 'texture') + '_' + layer + '_' + view + '.png';
+}
+
+function collectAdjustData() {
+  const data = {
+    tool: 'RimTAE (RimworldTextureAlignEditor)',
+    version: EDITOR_VERSION,
+    appVersion: APP_VERSION,
+    presetId: preset.id,
+    presetName: preset.name,
+    preset: { id: preset.id, name: preset.name },
+    canvas: BASE,
+    logicalScale: C,
+    unit: 'raw px; 1 logical px = ' + C + ' raw px',
+    updatedAt: new Date().toISOString(),
+    note: 'Each changed layer is transformed as a whole: resize the whole ' + BASE + 'x' + BASE + ' source uniformly to (size x size) with premultiplied-alpha LANCZOS, then composite at integer top-left (tx, ty) inside a ' + BASE + 'x' + BASE + ' transparent canvas. No local deformation.',
+    views: {}
+  };
+  for (const v of VIEWS) {
+    const vv = {};
+    for (const l of LAYERS) {
+      const item = getItem(l.id, v.id);
+      if (!item) continue;
+      const xf = getXf(l.id, v.id);
+      const ch = isChanged(l.id, v.id);
+      vv[l.id] = {
+        file: outputNameFor(l.id, v.id),
+        loadedName: item.name,
+        changed: ch,
+        scale: Number((xf.size / BASE).toFixed(6)),
+        size: xf.size,
+        tx: xf.tx,
+        ty: xf.ty,
+        centerShiftRaw: [Number((xf.tx + xf.size / 2 - BASE / 2).toFixed(2)), Number((xf.ty + xf.size / 2 - BASE / 2).toFixed(2))],
+        centerShiftLogical: [
+          Number(((xf.tx + xf.size / 2 - BASE / 2) / C).toFixed(3)),
+          Number(((xf.ty + xf.size / 2 - BASE / 2) / C).toFixed(3))
+        ]
+      };
+    }
+    data.views[v.id] = vv;
+  }
+  return data;
+}
+
+function applyAdjustData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(tr('JSON 根节点必须是对象', 'JSON root must be an object'));
+  if (!data.views || typeof data.views !== 'object') throw new Error(tr('缺少 views 字段', 'Missing "views" field'));
+  if (data.canvas != null && Number(data.canvas) !== BASE) {
+    throw new Error(tr(
+      '画布尺寸不一致：JSON 为 ' + data.canvas + '，当前预设为 ' + BASE,
+      'Canvas size mismatch: JSON has ' + data.canvas + ', current preset has ' + BASE
+    ));
+  }
+  if (data.presetId && data.presetId !== preset.id) {
+    if (!window.confirm(tr(
+      '这份 JSON 来自另一个预设（' + data.presetId + '）。仍按相同的视角 / 图层名尝试导入吗？',
+      'This JSON comes from another preset (' + data.presetId + '). Import it anyway using matching view / layer names?'
+    ))) return false;
+  }
+  const updates = [];
+  let matched = 0, missing = 0;
+  for (const v of VIEWS) {
+    for (const l of LAYERS) {
+      if (!getItem(l.id, v.id)) continue;
+      const e = data.views[v.id] && data.views[v.id][l.id];
+      if (!e) { missing++; continue; }
+      let size = Number(e.size), tx = Number(e.tx), ty = Number(e.ty);
+      if (!Number.isFinite(size) || !Number.isFinite(tx) || !Number.isFinite(ty)) {
+        throw new Error(tr(
+          v.id + '.' + l.id + ' 的 size/tx/ty 不是有效数字',
+          'size/tx/ty of ' + v.id + '.' + l.id + ' are not valid numbers'
+        ));
+      }
+      size = Math.round(size); tx = Math.round(tx); ty = Math.round(ty);
+      if (size < MIN_SIZE || size > MAX_SIZE) {
+        throw new Error(tr(
+          v.id + '.' + l.id + ' 的 size=' + size + ' 超出当前预设允许范围 ' + MIN_SIZE + '–' + MAX_SIZE,
+          'size=' + size + ' of ' + v.id + '.' + l.id + ' is outside the current preset range ' + MIN_SIZE + '–' + MAX_SIZE
+        ));
+      }
+      updates.push({ k: keyOf(l.id, v.id), xf: { size, tx, ty }, layer: l.id, view: v.id });
+      matched++;
+    }
+  }
+  if (!updates.length) throw new Error(tr('没有与当前已加载贴图匹配的图层，请先加载贴图', 'No layers match the currently loaded textures — load textures first'));
+  pushHistory();
+  for (const u of updates) state.xf[u.k] = u.xf;
+  bboxCache.clear();
+  const firstChanged = updates.find(u => u.xf.size !== BASE || u.xf.tx !== 0 || u.xf.ty !== 0);
+  if (firstChanged) { state.view = firstChanged.view; state.selected = firstChanged.layer; }
+  renderAll();
+  toast(tr(
+    '已导入 ' + matched + ' 层调整' + (missing ? '（' + missing + ' 层未匹配，保持原样）' : '') + '，可继续编辑或撤销',
+    'Imported adjustments for ' + matched + ' layer(s)' + (missing ? ' (' + missing + ' unmatched, left as-is)' : '') + '; you can keep editing or undo'
+  ));
+  return true;
+}
+
+$('jsonInput').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!loadedCount()) { toast(tr('请先加载贴图，再导入调整 JSON', 'Load textures first, then import the adjustment JSON')); return; }
+  try {
+    const data = JSON.parse(await readTextFile(file));
+    applyAdjustData(data);
+  } catch (err) {
+    console.error(err);
+    toast(tr('导入 JSON 失败：', 'Failed to import JSON: ') + err.message);
+  }
+});
+
+$('btnExportJson').onclick = () => {
+  if (!loadedCount()) { toast(tr('请先加载贴图', 'Load textures first')); return; }
+  const data = collectAdjustData();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  downloadBlob(blob, 'texture_adjust_' + timestamp() + '.json');
+  toast(tr(
+    '已导出调整 JSON（含 ' + changedCount() + ' 个已修改图层）',
+    'Adjustment JSON exported (' + changedCount() + ' modified layer(s))'
+  ));
+};
+
+function renderLayerCanvas(layer, view) {
+  const item = getItem(layer, view);
+  if (!item) return null;
+  const xf = getXf(layer, view);
+  const c = document.createElement('canvas');
+  c.width = BASE; c.height = BASE;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(item.img, xf.tx, xf.ty, xf.size, xf.size);
+  return c;
+}
+function canvasToBlob(c) {
+  return new Promise((resolve, reject) => {
+    c.toBlob(blob => blob ? resolve(blob) : reject(new Error(tr('PNG 生成失败', 'Failed to generate PNG'))), 'image/png');
+  });
+}
+function blobToBytes(blob) {
+  if (typeof blob.arrayBuffer === 'function') {
+    return blob.arrayBuffer().then(buf => new Uint8Array(buf));
+  }
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(new Uint8Array(fr.result));
+    fr.onerror = () => reject(new Error(tr('读取导出数据失败', 'Failed to read exported data')));
+    fr.readAsArrayBuffer(blob);
+  });
+}
+
+$('btnExportPng').onclick = async () => {
+  if (!getItem()) { toast(tr('当前选中层未加载', 'Selected layer is not loaded')); return; }
+  try {
+    const c = renderLayerCanvas(state.selected, state.view);
+    const blob = await canvasToBlob(c);
+    downloadBlob(blob, outputNameFor(state.selected, state.view));
+    toast(tr(
+      '已导出 ' + LAYER_LABEL[state.selected] + ' · ' + VIEW_LABEL[state.view] + ' 的 ' + BASE + '×' + BASE + ' PNG',
+      'Exported ' + LAYER_LABEL[state.selected] + ' · ' + VIEW_LABEL[state.view] + ' as ' + BASE + '×' + BASE + ' PNG'
+    ));
+  } catch (err) { console.error(err); toast(err.message || tr('导出失败', 'Export failed')); }
+};
+
+$('btnExportChanged').onclick = async () => {
+  const list = [];
+  for (const v of VIEWS) for (const l of LAYERS) if (getItem(l.id, v.id) && isChanged(l.id, v.id)) list.push([l.id, v.id]);
+  if (!list.length) { toast(tr('没有修改过的图层', 'No layers have been modified')); return; }
+  for (const [layer, view] of list) {
+    const c = renderLayerCanvas(layer, view);
+    const blob = await canvasToBlob(c);
+    downloadBlob(blob, outputNameFor(layer, view));
+    await new Promise(r => setTimeout(r, 250));
+  }
+  toast(tr(
+    '已触发下载 ' + list.length + ' 张修改后的 PNG；若浏览器拦截多文件下载，请改用「导出修改包 ZIP」',
+    'Triggered downloads for ' + list.length + ' modified PNG(s); if the browser blocks multiple downloads, use “Export bundle ZIP” instead'
+  ));
+};
+
+/* ---------- 纯前端 ZIP（Store 模式，不依赖任何外部库） ---------- */
+const CRC32_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(u8) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC32_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function dosDateTime(d) {
+  const year = Math.max(1980, d.getFullYear());
+  return {
+    time: ((d.getHours() & 31) << 11) | ((d.getMinutes() & 63) << 5) | (Math.floor(d.getSeconds() / 2) & 31),
+    date: (((year - 1980) & 127) << 9) | (((d.getMonth() + 1) & 15) << 5) | (d.getDate() & 31)
+  };
+}
+function buildZip(entries) {
+  const enc = new TextEncoder();
+  const dt = dosDateTime(new Date());
+  const chunks = [], central = [];
+  let offset = 0, centralSize = 0;
+  for (const entry of entries) {
+    const nameBytes = enc.encode(entry.name);
+    const data = entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data);
+    const crc = crc32(data);
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, dt.time, true);
+    lv.setUint16(12, dt.date, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    chunks.push(local, data);
+
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dt.time, true);
+    cv.setUint16(14, dt.date, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cd.set(nameBytes, 46);
+    central.push(cd);
+    centralSize += cd.length;
+    offset += local.length + data.length;
+  }
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+  return new Blob([...chunks, ...central, end], { type: 'application/zip' });
+}
+
+function zipReadme(count, jsonName) {
+  return [
+    'RimTAE（RimworldTextureAlignEditor）· 修改包',
+    '================================',
+    '',
+    '本压缩包包含：',
+    '- textures/：' + count + ' 张修改后的 ' + BASE + '×' + BASE + ' 透明底 PNG（只包含有改动的图层，文件名与原贴图相同）',
+    '- ' + jsonName + '：每层的整图缩放与平移参数（size / tx / ty），可用于审计或重新生成',
+    '- README.txt：本说明',
+    '',
+    '使用方法：',
+    '1. 关闭游戏。',
+    '2. 建议先备份原贴图文件夹。',
+    '3. 把 textures/ 里的 PNG 复制到贴图文件夹并覆盖同名文件。',
+    '4. 重新启动游戏（或让游戏重新加载贴图）。',
+    '',
+    '提示：浏览器导出的 PNG 使用浏览器画布采样；如需与 Pillow 预乘 LANCZOS 逐像素一致的结果，请用 tools/apply_adjustments.py 应用调整 JSON。',
+    '',
+    '---',
+    'RimTAE (RimworldTextureAlignEditor) bundle',
+    '',
+    'Contents:',
+    '- textures/: ' + count + ' modified ' + BASE + 'x' + BASE + ' RGBA PNGs (changed layers only, same file names as source)',
+    '- ' + jsonName + ': per-layer whole-image resize / translate parameters (size / tx / ty)',
+    '- README.txt: this file',
+    '',
+    'How to use:',
+    '1. Close the game.',
+    '2. Back up your original texture folder.',
+    '3. Copy files from textures/ into your texture folder, overwriting files with the same name.',
+    '4. Restart the game (or reload textures).',
+    '',
+    'Note: PNGs exported by the browser use browser canvas resampling. For pixel-identical output with premultiplied-alpha LANCZOS (Pillow), run tools/apply_adjustments.py with the adjustment JSON.',
+    ''
+  ].join('\n');
+}
+
+async function exportChangedZip(prefixMessage) {
+  if (!loadedCount()) { toast(tr('请先加载贴图', 'Load textures first')); return; }
+  const list = [];
+  for (const v of VIEWS) for (const l of LAYERS) if (getItem(l.id, v.id) && isChanged(l.id, v.id)) list.push([l.id, v.id]);
+  if (!list.length) { toast(tr('没有修改过的图层，无需打包', 'No modified layers to pack')); return; }
+  try {
+    const ts = timestamp();
+    const jsonName = 'texture_adjust_' + ts + '.json';
+    const entries = [];
+    entries.push({ name: 'README.txt', data: new TextEncoder().encode(zipReadme(list.length, jsonName)) });
+    entries.push({ name: jsonName, data: new TextEncoder().encode(JSON.stringify(collectAdjustData(), null, 2)) });
+    for (const [layer, view] of list) {
+      const c = renderLayerCanvas(layer, view);
+      const blob = await canvasToBlob(c);
+      entries.push({ name: 'textures/' + outputNameFor(layer, view), data: await blobToBytes(blob) });
+    }
+    const zipBlob = buildZip(entries);
+    downloadBlob(zipBlob, 'texture_adjust_bundle_' + ts + '.zip');
+    toast(prefixMessage || tr(
+      '已打包 ' + list.length + ' 张修改后的 PNG、调整 JSON 与说明为 ZIP',
+      'Packed ' + list.length + ' modified PNG(s), adjustment JSON and README into a ZIP'
+    ));
+  } catch (err) {
+    console.error(err);
+    toast(tr('打包失败：', 'Pack failed: ') + (err.message || err));
+  }
+}
+$('btnExportZip').onclick = () => exportChangedZip();
+
+/* ---------- 直接写入文件夹（Chromium 内核；不支持时自动回退 ZIP） ---------- */
+async function saveToDirectory() {
+  const list = [];
+  for (const v of VIEWS) for (const l of LAYERS) if (getItem(l.id, v.id) && isChanged(l.id, v.id)) list.push([l.id, v.id]);
+  if (!list.length) { toast(tr('当前没有修改过的图层', 'No modified layers yet')); return; }
+  if (typeof window.showDirectoryPicker !== 'function') {
+    await exportChangedZip(tr(
+      '当前浏览器不支持直接写入文件夹，已改为下载修改包 ZIP',
+      'This browser cannot write to a folder directly; downloaded a bundle ZIP instead'
+    ));
+    return;
+  }
+  try {
+    const dir = await window.showDirectoryPicker({ id: 'texture-align-editor', mode: 'readwrite' });
+    const stamp = timestamp();
+    let backupName = null, backupDir = null, saved = 0;
+    async function ensureBackupDir() {
+      if (backupDir) return backupDir;
+      for (let i = 0; i < 200; i++) {
+        const nm = 'backup_' + stamp + (i ? '_' + i : '');
+        try {
+          await dir.getDirectoryHandle(nm);
+        } catch (err) {
+          if (err && err.name === 'NotFoundError') {
+            backupName = nm;
+            backupDir = await dir.getDirectoryHandle(nm, { create: true });
+            return backupDir;
+          }
+          throw err;
+        }
+      }
+      throw new Error(tr('无法创建不重复的备份目录', 'Could not create a unique backup folder'));
+    }
+    for (const [layer, view] of list) {
+      const fname = outputNameFor(layer, view);
+      try {
+        const oldHandle = await dir.getFileHandle(fname);
+        const oldFile = await oldHandle.getFile();
+        const bdir = await ensureBackupDir();
+        const bh = await bdir.getFileHandle(fname, { create: true });
+        const bw = await bh.createWritable();
+        await bw.write(oldFile);
+        await bw.close();
+      } catch (err) {
+        if (!(err && err.name === 'NotFoundError')) throw err;
+      }
+      const c = renderLayerCanvas(layer, view);
+      const blob = await canvasToBlob(c);
+      const fh = await dir.getFileHandle(fname, { create: true });
+      const w = await fh.createWritable();
+      await w.write(blob);
+      await w.close();
+      saved++;
+      // 写入成功后把磁盘新贴图设为基准，避免后续 JSON 导出 / 再次保存时重复叠加
+      const meta = analyzeImage(c);
+      state.images[keyOf(layer, view)] = { img: c, name: fname, bbox: meta.bbox, alpha: meta.alpha };
+      state.xf[keyOf(layer, view)] = { size: BASE, tx: 0, ty: 0 };
+    }
+    state.history = []; state.future = [];
+    bboxCache.clear();
+    renderAll();
+    toast(tr(
+      '已写入 ' + saved + ' 张贴图' + (backupDir ? '，原文件备份在 ' + backupName + '/ 中' : '') + '；现已以写入后的贴图为新基准。重启游戏或重新加载贴图后生效。',
+      'Wrote ' + saved + ' texture(s)' + (backupDir ? '; originals backed up in ' + backupName + '/' : '') + '. The written textures are now the new baseline. Restart the game or reload textures to apply.'
+    ));
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    console.error(err);
+    toast(tr('写入失败：', 'Write failed: ') + (err.message || err.name || tr('未知错误', 'unknown error')));
+  }
+}
+$('btnSaveDir').onclick = saveToDirectory;
+
+function refreshSaveCapability() {
+  const ok = typeof window.showDirectoryPicker === 'function';
+  $('btnSaveDir').textContent = ok
+    ? tr('直接保存到贴图文件夹…', 'Save directly to texture folder…')
+    : tr('保存到文件夹（将下载 ZIP）', 'Save to folder (downloads ZIP)');
+  $('btnSaveDir').title = ok
+    ? tr('仅桌面版 Chrome / Edge 等 Chromium 内核支持；写入前自动备份原文件', 'Desktop Chromium browsers only (Chrome / Edge etc.); originals are backed up automatically before writing')
+    : tr('当前浏览器不支持直接写文件夹，点击将下载包含修改后 PNG 与 JSON 的 ZIP', 'This browser cannot write to a folder directly; clicking downloads a ZIP with modified PNGs and JSON');
+}
+
+/* ============================================================
+   Canvas 按容器等比缩放成正方形（保证指针坐标与画面严格一致）
+   ============================================================ */
+function fitCanvas() {
+  const wrap = canvas.parentElement;
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  const side = Math.max(160, Math.floor(Math.min(w, h)));
+  canvas.style.width = side + 'px';
+  canvas.style.height = side + 'px';
+}
+if (window.ResizeObserver) {
+  new ResizeObserver(fitCanvas).observe(canvas.parentElement);
+}
+window.addEventListener('resize', fitCanvas);
+
+// 离开页面提醒
+window.addEventListener('beforeunload', e => {
+  if (changedCount() > 0) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+
+$('langZh').addEventListener('click', () => setLanguage('zh'));
+$('langEn').addEventListener('click', () => setLanguage('en'));
+
+/* ============================================================
+   初始化
+   ============================================================ */
+resizeForPreset();
+applyStaticText();
+refreshSaveCapability();
+applyLanguage();
+fitCanvas();
+</script>
+</body>
+</html>
