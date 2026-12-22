@@ -192,6 +192,70 @@ class ApplyAdjustmentsTests(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertFalse((out_dir / "Hair_south.png").exists())
 
+    def test_outfit_layer_entry_is_applied(self):
+        make_texture(self.tex / "Outfit_south.png", 64)
+        data = self.base_json()
+        data["views"]["south"]["Outfit"] = {
+            "file": "Outfit_south.png", "loadedName": "Outfit_south.png",
+            "changed": True, "size": 48, "tx": -4, "ty": 6,
+        }
+        j = self.write_json(data)
+        out_dir = self.tmp / "outfit_out"
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+        self.assertEqual(code, 0, err)
+        self.assertTrue((out_dir / "Outfit_south.png").is_file())
+        report = json.loads((out_dir / "apply_report.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(report["results"]), 2)
+        outfit = [r for r in report["results"] if r["layer"] == "Outfit"][0]
+        self.assertEqual((outfit["view"], outfit["size"], outfit["tx"], outfit["ty"]), ("south", 48, -4, 6))
+        self.assertFalse(outfit["normalizeToCanvas"])
+
+    def test_normalized_non_canvas_outfit_source(self):
+        src = self.tex / "labcoat_front.png"
+        Image.new("RGBA", (128, 64), (200, 30, 30, 255)).save(src, format="PNG")
+        data = {
+            "canvas": 64,
+            "views": {"south": {"Outfit": {
+                "file": "labcoat_front.png", "loadedName": "labcoat_front.png",
+                "changed": True, "size": 32, "tx": 10, "ty": 10, "normalizeToCanvas": True,
+            }}},
+        }
+        j = self.write_json(data)
+        out_dir = self.tmp / "outfit_norm_out"
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+        self.assertEqual(code, 0, err)
+        out_path = out_dir / "labcoat_front.png"
+        self.assertTrue(out_path.is_file())
+        with Image.open(out_path) as im:
+            self.assertEqual(im.size, (64, 64))
+            bb = alpha_bbox(im)
+        self.assertIsNotNone(bb)
+        width, height = bb[2] - bb[0], bb[3] - bb[1]
+        self.assertAlmostEqual(width, 32, delta=2)
+        self.assertAlmostEqual(height, 16, delta=2)
+        self.assertAlmostEqual(width / float(height), 2.0, delta=0.25)
+        self.assertAlmostEqual(bb[0], 10, delta=1)
+        self.assertAlmostEqual(bb[1], 18, delta=2)
+        report = json.loads((out_dir / "apply_report.json").read_text(encoding="utf-8"))
+        self.assertTrue(report["results"][0]["normalizeToCanvas"])
+
+    def test_non_canvas_source_without_normalize_flag_fails(self):
+        src = self.tex / "labcoat_front.png"
+        Image.new("RGBA", (128, 64), (200, 30, 30, 255)).save(src, format="PNG")
+        data = {
+            "canvas": 64,
+            "views": {"south": {"Outfit": {
+                "file": "labcoat_front.png", "loadedName": "labcoat_front.png",
+                "changed": True, "size": 32, "tx": 0, "ty": 0,
+            }}},
+        }
+        j = self.write_json(data)
+        out_dir = self.tmp / "outfit_strict_out"
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+        self.assertNotEqual(code, 0)
+        self.assertIn("expected 64x64", err)
+        self.assertFalse(out_dir.exists() and any(out_dir.iterdir()))
+
 
 if __name__ == "__main__":
     unittest.main()

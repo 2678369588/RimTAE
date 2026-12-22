@@ -1,6 +1,6 @@
 # RimTAE（RimworldTextureAlignEditor）· 角色贴图对齐编辑器
 
-**RimTAE**（全称 **RimworldTextureAlignEditor**）是一个**纯本地、零安装、跨系统**的角色分层贴图对齐工具：在浏览器里对「躯干 / 头面部 / 头发」等整张 512×512 贴图做**整图等比缩放 + 整体平移**，实时看到游戏里的合成效果，然后导出调整参数、PNG、修改包 ZIP，或直接写回贴图文件夹。
+**RimTAE**（全称 **RimworldTextureAlignEditor**）是一个**纯本地、零安装、跨系统**的角色分层贴图对齐工具：在浏览器里对「躯干 / 衣服 / 头面部 / 头发」等整张 512×512 贴图做**整图等比缩放 + 整体平移**，实时看到游戏里的合成效果，然后导出调整参数、PNG、修改包 ZIP，或直接写回贴图文件夹。
 
 > 只做整张图片的等比缩放与整体平移，**不做局部变形、拉伸或补画**。所有处理都在本机浏览器 / Python 里完成，不上传任何贴图。界面支持右上角 `Language: ZH / EN` 一键切换中英文。
 
@@ -10,8 +10,8 @@
 
 - **打开即用**：`index.html` 单文件，原生 HTML/CSS/JS，无 CDN、无外部字体、无构建步骤、无后端；双击 `file://` 就能用，也能直接放 GitHub Pages。
 - **中英双语界面**：右上角 `Language: ZH / EN` 切换整页语言（按钮、面板、页签、画布参考线文字、状态栏、提示与确认框全部翻译），默认中文，选择保存在浏览器 `localStorage`，任何电脑打开都可用。
-- **项目预设**：内置 RimWorld mod《超限科技：百倍核心》的 `OT_OverlimitResearcher` 预设（512×512，正面/侧面/背面 × 躯干/头面部/头发，含双语标签）；支持自定义画布、视角、图层、合成偏移、文件名规则及 `titleEn / subtitleEn / labelEn` 英文文案，可导入 / 导出 / 恢复内置预设。
-- **多种加载方式**：「加载文件夹」（自动过滤 `backup_*`、`.git`、`__MACOSX`、AppleDouble 等重复或垃圾文件）；手动多选贴图；导入之前导出的调整 JSON 继续编辑。支持 PNG / WebP / JPEG，输出统一为 PNG。
+- **项目预设**：内置 RimWorld mod《超限科技：百倍核心》的 `OT_OverlimitResearcher` 预设（512×512，正面/侧面/背面 × 躯干/衣服/头面部/头发，共 12 张贴图，其中衣服 `Outfit` 可缺省；含双语标签）；支持自定义画布、视角、图层、合成偏移、文件名规则及 `titleEn / subtitleEn / labelEn` 英文文案，可导入 / 导出 / 恢复内置预设。
+- **多种加载方式**：「加载文件夹」（自动过滤 `backup_*`、`.git`、`__MACOSX`、AppleDouble 等重复或垃圾文件）；手动多选贴图；「**导入衣服**」把衣服贴图导入 `Outfit` 图层（任意文件名、自动识别正面/侧面/背面视角、任意尺寸按原比例居中放入 512 画布，只替换衣服层、不影响其它图层已调好的位置）；导入之前导出的调整 JSON 继续编辑。支持 PNG / WebP / JPEG，输出统一为 PNG。
 - **只动整张图**：在画布上拖动图层 = 整图平移；拖右下角小方块或滑杆 = 整图等比缩放（50%–150%）；也可输入「整图中心 X/Y」偏移（逻辑 px）；方向键微调、Shift+方向键加速、撤销 / 重做、单层重置。
 - **所见即所得**：正面 / 侧面 / 背面切换，「游戏合成」与「单层 512 纹理」两种视图，可选「仅显示选中层」「参考线」「选中层 512 边界」；参考线包含发顶 / 头顶 / 下巴 / 腿部的水平基线与头中线 / 发中线的竖直基线，方便核对比例与贴合；右侧 512×512 实时预览就是会导出的贴图内容。支持带透明边的贴图，画布用深色棋盘格显示。
 - **多种导出**：导出调整 JSON；导出当前层 PNG；导出全部修改 PNG；**导出修改包 ZIP**（修改后的 PNG + 调整 JSON + 中英说明，所有现代浏览器可用）。
@@ -32,7 +32,7 @@
    - Chrome / Edge：点「**直接保存到贴图文件夹…**」，选择贴图目录即可写回（自动备份）；或
    - 点「**导出 JSON**」，用下面的离线脚本或另一台电脑上的编辑器复现。
 
-> 也可以点「加载贴图」手动多选 9 张图；或点「导入 JSON」恢复上次调整参数。
+> 也可以点「加载贴图」手动多选全部 12 张图；或点「导入 JSON」恢复上次调整参数。换衣服 / 调整衣服位置时，点「**导入衣服**」选择衣服贴图即可，导入后和头发、头面部一样整图拖动、等比缩放。
 
 ### 方式 B：发布到 GitHub Pages
 
@@ -52,6 +52,7 @@
 | 右上角 `Language: ZH / EN` | 一键切换中文 / 英文界面；默认中文，选择自动记住 |
 | 「加载文件夹」 | 选择整个贴图目录，自动按 `图层_视角` 识别文件，忽略备份 / 隐藏垃圾文件；同名图层取路径最浅的一份 |
 | 「加载贴图」 | 手动多选若干张图，按住 Ctrl/⌘ 追加 |
+| 「导入衣服」 | 把衣服贴图导入「衣服 Outfit」图层：文件名可任意，含 `正面/侧面/背面` 或 `south/east/north` 自动分视角，单张默认当前视角；非 512×512 图片按原比例居中放入 512 画布；只替换衣服层，不影响其它图层；导入后同样整图拖动 / 等比缩放 |
 | 「导入 JSON」 | 读取之前导出的调整 JSON；兼容早期单预设版本导出的旧格式 |
 | 画布上拖动图层 | 整张图片整体平移（按逻辑像素吸附） |
 | 拖右下角橙色小方块 | 整张图片绕中心等比缩放 |
@@ -121,7 +122,7 @@ Windows 上若 `python` 不可用，可改用 `py`；macOS / Linux 上一般用 
 
 脚本行为：
 
-- 按 JSON 的 `canvas` 校验源图尺寸，不一致会明确报错退出；
+- 按 JSON 的 `canvas` 校验源图尺寸，不一致会明确报错退出；若条目带有 `"normalizeToCanvas": true`（由「导入衣服」导入的非 `canvas × canvas` 衣服图产生），则先把整张源图按原比例 contain 居中放入透明 `canvas × canvas` 画布，再执行整图缩放 / 平移；
 - 按 `loadedName` → `file` 顺序在 `--textures` 目录中找源文件；
 - 使用**预乘 alpha 的 LANCZOS** 整图缩放（`RGBA → RGBa → resize → RGBA`），再把整图贴到透明画布的整数 `(tx, ty)`，超出画布部分自然裁掉；
 - 只处理 `changed: true` 且不是 `size=canvas, tx=0, ty=0` 的图层；
@@ -152,8 +153,11 @@ Windows 上若 `python` 不可用，可改用 `py`；macOS / Linux 上一般用 
 即图层 id 前面必须是开头或非字母数字字符（如 `_`、`-`、空格）：
 
 - ✅ `OT_OverlimitResearcher_Hair_south.png` → 图层 `Hair`，视角 `south`
+- ✅ `OT_OverlimitResearcher_Outfit_south.png` → 图层 `Outfit`，视角 `south`
 - ✅ `Hair_south.png`、`hero-Hair-east.webp`
 - ❌ `SomethingHair_south.png`（`Hair` 前是字母 `g`，不识别）
+
+**衣服图层（Outfit）的宽松导入**：点「**导入衣服**」时文件名可以任意——只要名称中包含 `正面 / 侧面 / 背面`（或 `south / east / north`、`front / side / back`），就会自动分到对应视角；只有一张且名称不含视角时放入当前视角；多张都无法分辨视角时会提示你补上视角名后重试。衣服图不是 512×512（甚至不是正方形）时，会整张等比缩放（contain）居中放入 512 画布，不变形、不裁切；导出 JSON 会记录 `"normalizeToCanvas": true` 与原始尺寸 `sourceSize`，`apply_adjustments.py` 会按同样方式先归一化再写回。该操作只替换 `Outfit` 图层，不会清掉已加载的躯干 / 头面部 / 头发与它们的位置调整。若自定义预设里没有衣服图层，可把某个图层 id 设为 `Outfit`（或 `Clothes` 等），或在 `roles.outfit` 指定它。
 
 加载文件夹时的处理：
 
@@ -202,7 +206,7 @@ Windows 上若 `python` 不可用，可改用 `py`；macOS / Linux 上一般用 
 
 ```text
 RimTAE/
-├── index.html                          # 单文件编辑器（v1.1.0，离线可用，中英双语）
+├── index.html                          # 单文件编辑器（v1.2.0，离线可用，中英双语）
 ├── presets/
 │   └── ot-overlimit-researcher.json    # 内置 OT_OverlimitResearcher 预设文件（含双语标签）
 ├── tools/
@@ -228,7 +232,7 @@ RimTAE/
 python -m unittest discover -s tools -v
 ```
 
-`tools/test_apply_adjustments.py` 会在临时目录里生成合成透明贴图，验证整图等比缩放 + 平移、负偏移裁切、候选模式、原地写入与备份、旧版 JSON 兼容、JPEG 源输出 PNG、画布尺寸校验、空操作跳过、冲突参数拒绝等 11 项行为。
+`tools/test_apply_adjustments.py` 会在临时目录里生成合成透明贴图，验证整图等比缩放 + 平移、负偏移裁切、候选模式、原地写入与备份、旧版 JSON 兼容、JPEG 源输出 PNG、画布尺寸校验、空操作跳过、冲突参数拒绝、Outfit 图层写回、非画布尺寸衣服图归一化等 14 项行为。
 
 编辑器本身为纯前端单文件：在 Chrome 中打开 `index.html` 后，用真实贴图走一遍「加载文件夹 → 拖动 / 缩放 / 输入偏移 → 导出 JSON / ZIP → 导入 JSON → 恢复内置预设」即可验证；右上角切到 EN 可检查全界面英文与切回中文。仓库 CI 也会检查 Python 语法、所有 JSON 可解析，以及 `index.html` 不含外部 http(s) 资源或本机绝对路径。
 
@@ -244,13 +248,14 @@ python -m unittest discover -s tools -v
 
 ## English
 
-**RimTAE (RimworldTextureAlignEditor)** is a portable, zero-install, offline web tool for aligning layered character textures (e.g. Body / Head / Hair, each a whole 512×512 image). It performs **whole-image uniform scaling and translation only** — no local warping, stretching or painting.
+**RimTAE (RimworldTextureAlignEditor)** is a portable, zero-install, offline web tool for aligning layered character textures (e.g. Body / Outfit / Head / Hair, each a whole 512×512 image). It performs **whole-image uniform scaling and translation only** — no local warping, stretching or painting.
 
 ![RimTAE editor with English interface](docs/screenshot_en.png)
 
 - **Run it**: double-click `index.html` (works from `file://`), or publish the repository on GitHub Pages (Settings → Pages → Deploy from branch → `main` / root). No build, no server, no CDN, no fonts fetched.
 - **Bilingual UI**: use the `Language: ZH / EN` switch at the top-right of the header to switch the entire interface between Chinese and English (buttons, panels, view / layer tabs, canvas guide labels, status line, toasts and confirm dialogs). Chinese is the default; the choice is stored in `localStorage` on that computer.
 - **Use it**: load a texture folder (nested `backup_*`, `.git`, `__MACOSX` and AppleDouble files are ignored) or select files manually; drag a layer to move the whole image, drag the corner handle / slider to scale it uniformly, type center offsets in logical pixels, nudge with arrow keys, undo / redo. Switch front / side / back views and compare compose vs raw texture. Export an adjustment JSON (re-importable on any machine), PNG(s), or a **bundle ZIP** (changed PNGs + JSON + README) in any modern browser.
+- **Outfit layer & “Import outfit”**: the built-in preset includes a 4th `Outfit` layer (12 textures total; Outfit optional) drawn between Body and Head. The **Import outfit** button loads clothing textures with practically any file name: `正面 / 侧面 / 背面` (or `south / east / north`, `front / side / back`) in the name selects the view; a single file goes to the current view. Non-512×512 clothing images are scaled proportionally (contain) and centered on the 512 canvas without distortion or cropping (recorded as `"normalizeToCanvas": true` + `sourceSize` in the JSON; the CLI applies the same normalization). Importing replaces only the Outfit layer and keeps other layers and their adjustments untouched; the imported outfit can then be moved / scaled as a whole image like any other layer.
 - **Write back**:
   - Chromium desktop: **Save directly to texture folder…** backs up originals into `backup_YYYYMMDD_HHMMSS[_n]/` and overwrites changed PNGs atomically; other browsers automatically fall back to downloading the bundle ZIP.
   - Any OS: **`tools/apply_adjustments.py`** (Python 3.8+, Pillow):
@@ -261,7 +266,7 @@ python -m unittest discover -s tools -v
     ```
     Uses premultiplied-alpha LANCZOS on the whole image, validates canvas size, writes an `apply_report.json`, and keeps the output byte-identical to the original single-project script.
 - **Presets**: the built-in `OT_OverlimitResearcher` preset is included in `presets/ot-overlimit-researcher.json`; build custom presets (canvas, views, layers, compose offsets, filename matching, plus optional English fields `titleEn / subtitleEn / labelEn`) by exporting the current preset, editing the JSON and importing it back. Missing English fields fall back to the Chinese text. Full details are in [`docs/USAGE.md`](docs/USAGE.md).
-- **Tests**: `python -m unittest discover -s tools -v` (11 tests, synthetic textures, Pillow only). GitHub Actions runs them on Ubuntu, Windows and macOS.
+- **Tests**: `python -m unittest discover -s tools -v` (14 tests, synthetic textures, Pillow only). GitHub Actions runs them on Ubuntu, Windows and macOS.
 - **License**: MIT.
 
 ## License

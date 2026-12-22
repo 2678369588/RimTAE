@@ -39,7 +39,7 @@ except ImportError:  # pragma: no cover - depends on user environment
     sys.stderr.write("Error: Pillow is required. Install it with:\n  python -m pip install pillow\n")
     sys.exit(2)
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 
 def sha256_file(path: Path) -> str:
@@ -80,14 +80,35 @@ def blit_clipped(canvas_img: Image.Image, src_img: Image.Image, tx: int, ty: int
     canvas_img.alpha_composite(src_img, (dx, dy))
 
 
-def apply_transform(src_path: Path, canvas: int, size: int, tx: int, ty: int) -> Image.Image:
+def normalize_to_canvas(base: Image.Image, canvas: int) -> Image.Image:
+    """Fit a whole non-canvas image proportionally (contain) and center it on a transparent canvas.
+
+    Used for imported outfit textures whose source file is not canvas x canvas. Matches the
+    browser editor: no distortion, no cropping, transparent padding on the shorter axis.
+    """
+    w, h = base.size
+    if (w, h) == (canvas, canvas):
+        return base
+    scale = min(canvas / float(w), canvas / float(h))
+    dw = max(1, int(round(w * scale)))
+    dh = max(1, int(round(h * scale)))
+    resized = base.convert("RGBa").resize((dw, dh), lanczos_filter()).convert("RGBA")
+    out = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
+    out.alpha_composite(resized, ((canvas - dw) // 2, (canvas - dh) // 2))
+    return out
+
+
+def apply_transform(src_path: Path, canvas: int, size: int, tx: int, ty: int, normalize: bool = False) -> Image.Image:
     with Image.open(src_path) as im:
         base = im.convert("RGBA")
     if base.size != (canvas, canvas):
-        raise ValueError(
-            "source texture is %dx%d, expected %dx%d: %s"
-            % (base.width, base.height, canvas, canvas, src_path)
-        )
+        if normalize:
+            base = normalize_to_canvas(base, canvas)
+        else:
+            raise ValueError(
+                "source texture is %dx%d, expected %dx%d: %s"
+                % (base.width, base.height, canvas, canvas, src_path)
+            )
     if size == canvas:
         small = base
     else:
@@ -169,6 +190,7 @@ def collect_tasks(data: Any, textures_dir: Path) -> Tuple[int, List[Dict[str, An
                 continue
             if size < 1 or size > canvas * 4:
                 raise ValueError("%s.size=%d is out of the supported range 1..%d" % (label, size, canvas * 4))
+            normalize = bool(entry.get("normalizeToCanvas"))
             src_path = resolve_source(entry, textures_dir)
             out_name = output_name_for(src_path, entry)
             if str(src_path).lower() in seen_sources:
@@ -186,6 +208,7 @@ def collect_tasks(data: Any, textures_dir: Path) -> Tuple[int, List[Dict[str, An
                 "ty": ty,
                 "source": src_path,
                 "outputName": out_name,
+                "normalize": normalize,
             })
     return canvas, tasks
 
@@ -307,7 +330,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 src = task["source"]
                 target = textures_dir / task["outputName"]
                 before_sha = sha256_file(src)
-                img = apply_transform(src, task["canvas"], task["size"], task["tx"], task["ty"])
+                img = apply_transform(src, task["canvas"], task["size"], task["tx"], task["ty"], task["normalize"])
                 atomic_save_png(img, target)
                 after_sha = sha256_file(target)
                 backup_file = backup_dir / src.name if (backup_dir / src.name).is_file() else None
@@ -317,6 +340,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "size": task["size"],
                     "tx": task["tx"],
                     "ty": task["ty"],
+                    "normalizeToCanvas": task["normalize"],
                     "source": str(src),
                     "output": str(target),
                     "sourceSha256": before_sha,
@@ -351,7 +375,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 src = task["source"]
                 target = out_dir / task["outputName"]
                 before_sha = sha256_file(src)
-                img = apply_transform(src, task["canvas"], task["size"], task["tx"], task["ty"])
+                img = apply_transform(src, task["canvas"], task["size"], task["tx"], task["ty"], task["normalize"])
                 atomic_save_png(img, target)
                 after_sha = sha256_file(target)
                 results.append({
@@ -360,6 +384,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "size": task["size"],
                     "tx": task["tx"],
                     "ty": task["ty"],
+                    "normalizeToCanvas": task["normalize"],
                     "source": str(src),
                     "output": str(target),
                     "sourceSha256": before_sha,

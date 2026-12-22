@@ -20,14 +20,15 @@
   ],
   "layers": [
     { "id": "Body", "label": "躯干", "labelEn": "Body" },
+    { "id": "Outfit", "label": "衣服", "labelEn": "Outfit" },
     { "id": "Head", "label": "头面部", "labelEn": "Head" },
     { "id": "Hair", "label": "头发", "labelEn": "Hair" }
   ],
   "offsets": {
-    "south": { "Body": [56, 120], "Head": [56, -56], "Hair": [56, -56] },
-    "east": { "Body": [56, 120], "Head": [104, -56], "Hair": [104, -56] },
-    "north": { "Body": [56, 120], "Head": [56, -56], "Hair": [56, -56] }
+    "south": { "Body": [56, 120], "Outfit": [56, 120], "Head": [56, -56], "Hair": [56, -56] },
+    "east": { "Body": [56, 120], "Outfit": [56, 120], "Head": [104, -56], "Hair": [104, -56] },
+    "north": { "Body": [56, 120], "Outfit": [56, 120], "Head": [56, -56], "Hair": [56, -56] }
   },
-  "roles": { "body": "Body", "head": "Head", "hair": "Hair" },
+  "roles": { "body": "Body", "outfit": "Outfit", "head": "Head", "hair": "Hair" },
   "recommendedFolder": "Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher"
 }

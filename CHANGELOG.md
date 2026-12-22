@@ -3,6 +3,29 @@
 All notable changes to RimTAE (RimworldTextureAlignEditor) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.0] - 2026-12-22
+
+Added the **Outfit** layer and arbitrary clothing-image import so imported outfits can be moved / scaled like any other layer. Version shown as 1.2.0.
+
+### Added
+
+- Built-in `OT_OverlimitResearcher` preset now has 4 layers in game render order — `Body` → `Outfit` (衣服 / Outfit) → `Head` → `Hair` — across `south` / `east` / `north` (12 textures total; Outfit optional). `Outfit` uses the same compose offset as `Body` (`[56, 120]` for all three views) and is recognized by standard `*_Outfit_south.png` file names. `presets/ot-overlimit-researcher.json` updated to match.
+- New header button **「导入衣服」 / “Import outfit”** (`#outfitInput`) for clothing textures with any file name:
+  - view detected from `正面 / 侧面 / 背面` or `south / east / north` / `front / side / back` aliases (also `Outfit_south`, `实验服_正面` etc.); a single file without a view token goes to the current view; a single remaining file can fill the only missing view; ambiguous multi-file selections are rejected with a toast explaining the view naming;
+  - non-512×512 (including non-square) clothing images are whole-image contain-fitted and centered on the 512×512 transparent canvas — no distortion, no cropping;
+  - only the Outfit layer is replaced (with confirmation if it already has position / scale adjustments); other loaded layers and their adjustments stay untouched; imported outfit is auto-selected and supports the same whole-image drag / corner handle / slider / numeric center offset / arrow keys / undo-redo / JSON / PNG / ZIP / direct-save workflow.
+- `roles.outfit` in presets; `normalizePreset` falls back to layer-id aliases `outfit / clothes / clothing / apparel / coat / dress / shirt`.
+- Clothing-like file names without a layer token but with a view alias (e.g. `实验服_正面.png`) are also picked up by regular folder / file loading when an Outfit layer exists; non-512 sizing is allowed for that layer.
+- Exported JSON now records `"normalizeToCanvas": true` and `"sourceSize": [w, h]` on non-canvas outfit entries; `tools/apply_adjustments.py` 1.2.0 reads `normalizeToCanvas` and applies the same contain-fit normalization before the whole-image resize / translate. Reports include `"normalizeToCanvas": true/false`.
+- Python unit tests expanded from 11 to 14: Outfit layer entry is applied; non-canvas source with `normalizeToCanvas: true` is contain-fitted and then scaled / translated; non-canvas source without the flag still fails cleanly.
+- Docs: README (Chinese + English) and `docs/USAGE.md` updated for the Outfit layer, Import outfit workflow, JSON fields, preset roles and CLI normalization.
+
+### Changed
+
+- `APP_VERSION` and `tools/apply_adjustments.py` version bumped to `1.2.0`.
+- Built-in preset comment / status counts now reflect 4 layers × 3 views = 12 textures; empty-hint naming list and help section mention `Outfit` and “导入衣服 / Import outfit”.
+- Built-in UI status texts, help text and toasts for import (normalized count, duplicate views, unresolved views) are bilingual.
+
 ## [1.1.0] - 2026-12-21
 
 Project officially renamed to **RimTAE (RimworldTextureAlignEditor)** and made bilingual (Chinese / English).

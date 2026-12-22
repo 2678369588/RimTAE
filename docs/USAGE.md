@@ -14,10 +14,10 @@
 
 ## 1. 典型工作流
 
-以 RimWorld 角色 `OT_OverlimitResearcher` 为例（目录 `Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher`，9 张 512×512 贴图：`Body / Head / Hair × south / east / north`）：
+以 RimWorld 角色 `OT_OverlimitResearcher` 为例（目录 `Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher`，12 张 512×512 贴图：`Body / Outfit / Head / Hair × south / east / north`；其中衣服 `Outfit` 可缺省）：
 
-1. 打开 `index.html`，点「加载文件夹」选择该目录；或点「加载贴图」手动多选 9 张图。
-2. 顶部切到「正面」，底部切到「头发」；点「仅显示选中层」可以单独看这一层是否放对。
+1. 打开 `index.html`，点「加载文件夹」选择该目录；或点「加载贴图」手动多选全部 12 张图。
+2. 顶部切到「正面」，底部切到「头发」或「衣服」；点「仅显示选中层」可以单独看这一层是否放对。
 3. 调整只看整张图的变化：
    - 在画布上按住图层拖动 → 整张 512 图平移；
    - 拖右下角橙色小方块，或拖「整图等比缩放」滑杆 → 整张 512 图绕中心等比缩放；
@@ -31,6 +31,18 @@
 
 > 如果只改了某一张图，只有被改动的图层会写入；`changed: false` 的图层即使导出在 JSON 里也会被脚本跳过。
 
+### 1.1 导入 / 调整衣服（Outfit 图层）
+
+- 衣服图层 `Outfit` 位于 `Body` 与 `Head` 之间（与游戏内层级一致：躯干 → 衣服 → 头面部 → 头发），合成偏移与 `Body` 相同（三视角均为 `[56, 120]`）。
+- 衣服贴图叫 `Outfit_south.png`、`OT_OverlimitResearcher_Outfit_south.png` 这类名字时，「加载文件夹 / 加载贴图」会像其它图层一样自动识别。
+- 其它任意文件名的衣服图：点顶部「**导入衣服**」多选文件。
+  - 文件名含 `正面 / 侧面 / 背面`（或 `south / east / north`、`front / side / back`）→ 自动分到对应视角；
+  - 只选一张且文件名不含视角 → 放入当前视角；
+  - 多张都无法分辨视角 → 不加载，并提示在文件名中补上视角名；
+  - 不是 512×512（含非正方形）的图片 → 整张按原比例缩放（contain）居中放入 512×512 透明画布，不变形、不裁切；JSON 记录 `normalizeToCanvas: true` 与 `sourceSize`；
+  - 只替换 `Outfit` 图层，**不会清空**已经加载并调整好的躯干 / 头面部 / 头发；替换已有位置调整的衣服层前会弹出确认；
+  - 导入后自动选中 `Outfit` 图层与第一个导入视角，拖动 / 滑杆 / 方向键 / 中心偏移 / 撤销重做 / 导出 JSON·PNG·ZIP / 直接保存到文件夹全部可用，操作对象始终是整张图。
+
 ## 1.5 界面语言（ZH / EN）
 
 打开 `index.html` 后，页面**右上角**有 `Language: ZH / EN` 切换按钮：
@@ -38,7 +50,7 @@
 - 默认中文（ZH）；点击 **EN** 后，按钮、标题、模式页签、视角 / 图层页签、选中层调整、导出与预设面板、使用说明、画布参考线标签、状态栏、错误提示 / 确认框 / 通知等**整个界面**都会切换为英文；点 **ZH** 切回中文。
 - 当前选择保存在浏览器的 `localStorage`（键 `rimtae.lang`，值为 `zh` / `en`），下次打开自动沿用；不联网、不上传。
 - 内置 OT 预设自带双语标题、副标题、视角与图层标签。自定义预设可选填写 `titleEn / subtitleEn / labelEn`；不填时英文界面回退显示中文字段。
-- 导出 JSON 时的 `tool` 字段为 `RimTAE (RimworldTextureAlignEditor)`，`appVersion` 为 `1.1.0`；这些只是说明性字段，旧版 JSON 仍可直接导入。
+- 导出 JSON 时的 `tool` 字段为 `RimTAE (RimworldTextureAlignEditor)`，`appVersion` 为 `1.2.0`；这些只是说明性字段，旧版 JSON 仍可直接导入。
 
 ## 2. 调整 JSON 格式
 
@@ -48,7 +60,7 @@
 {
   "tool": "RimTAE (RimworldTextureAlignEditor)",
   "version": 1,
-  "appVersion": "1.1.0",
+  "appVersion": "1.2.0",
   "presetId": "ot-overlimit-researcher",
   "presetName": "OT_OverlimitResearcher",
   "preset": { "id": "ot-overlimit-researcher", "name": "OT_OverlimitResearcher" },
@@ -95,14 +107,17 @@
 | `tx` / `ty` | 条目 | 缩放后的整张图**左上角**在透明画布中的整数坐标（原始 px）；可为负；缺省为 0 |
 | `loadedName` | 条目 | 加载时的源文件名（推荐保留）；脚本优先按它在 `--textures` 里找源文件 |
 | `file` | 条目 | 导出 / 写回的目标文件名；脚本在 `loadedName` 找不到时按它找，输出统一为 `.png` |
+| `normalizeToCanvas` | 条目（可选） | 为 `true` 时（由「导入衣服」读入非 `canvas × canvas` 衣服图产生），脚本先把整张源图按原比例 contain 居中放入透明 `canvas × canvas` 画布，再执行整图缩放 / 平移；缺省 `false`，仍要求源图本身是 `canvas × canvas` |
+| `sourceSize` | 条目（可选） | 说明性字段：导入衣服图时的原始 `[宽, 高]`（原始 px） |
 
 其余 `tool`、`version`、`appVersion`、`presetId`、`presetName`、`unit`、`updatedAt`、`scale`、`centerShiftRaw`、`centerShiftLogical` 均为说明性字段，方便人读与其它工具使用，写回时不需要它们。
 
 ### 变换模型（整张图，不做局部变形）
 
-1. 把 `canvas × canvas` 的源图**整张**用预乘 alpha 的 LANCZOS 缩放到 `size × size`；
-2. 新建同样是 `canvas × canvas` 的全透明画布；
-3. 把缩放后的整图按左上角 `(tx, ty)` 合成上去；超出画布的部分被裁掉，不扩展画布。
+1. 若条目带 `"normalizeToCanvas": true` 且源图不是 `canvas × canvas`：先整张按原比例 contain 缩放并居中放入 `canvas × canvas` 透明画布（浏览器在导入时完成，脚本在写回前完成）；
+2. 把 `canvas × canvas` 的源图**整张**用预乘 alpha 的 LANCZOS 缩放到 `size × size`；
+3. 新建同样是 `canvas × canvas` 的全透明画布；
+4. 把缩放后的整图按左上角 `(tx, ty)` 合成上去；超出画布的部分被裁掉，不扩展画布。
 
 因此：
 
@@ -134,14 +149,14 @@
 | `titleEn` | 否 | 回退到 `title` | 页面英文主标题（Language 切到 EN 时显示） |
 | `subtitle` | 否 | 空 | 标题下方中文小字说明 |
 | `subtitleEn` | 否 | 为空时回退 `subtitle` | 标题下方英文小字说明 |
-| `canvas` | 否 | `512` | 源图与输出画布的边长，**64–2048 的整数**；所有贴图必须是这个尺寸的正方形 |
+| `canvas` | 否 | `512` | 源图与输出画布的边长，**64–2048 的整数**；一般贴图必须是这个尺寸的正方形；例外：「导入衣服」读入非此尺寸的衣服图时会整图等比 contain 居中放入该画布（JSON 带 `normalizeToCanvas: true`） |
 | `logicalScale` | 否 | `4` | 1 逻辑 px 等于多少原始 px，`0 < 值 ≤ 64`；中心 X/Y 输入框与方向键按逻辑 px 计算，JSON 的 `size/tx/ty` 始终是原始 px |
 | `viewport.size` | 否 | `640` | 合成预览窗口边长（像素），只影响显示 |
 | `viewport.x` / `viewport.y` | 否 | `-60` / `-25` | 合成预览窗口左上角偏移（像素），只影响显示 |
 | `views` | **是** | — | 非空数组，最多 12 项，每项 `{ "id": "south", "label": "正面", "labelEn": "Front" }`（`labelEn` 可选，缺省回退 `label`） |
 | `layers` | **是** | — | 非空数组，最多 12 项，每项 `{ "id": "Hair", "label": "头发", "labelEn": "Hair" }`（绘制顺序：靠后的画在上层） |
 | `offsets` | 建议 | 缺失按 `[0, 0]` | `offsets.<视角>.<图层> = [x, y]`，合成预览中该层整张图的显示偏移（像素，与原始 px ÷ `logicalScale` 相加）；只影响预览，不影响导出 |
-| `roles` | 否 | 自动匹配 | `{ body, head, hair }`，值为图层 id 或 `null`；决定默认选中层（优先 `hair`，其次 `head`，最后 `body`）以及「参考线」用哪些图层画基准线 |
+| `roles` | 否 | 自动匹配 | `{ body, outfit, head, hair }`，值为图层 id 或 `null`；决定「导入衣服」写入哪个图层，以及默认选中层（优先 `hair`，其次 `head`，最后 `body`）与「参考线」用哪些图层画基准线；`outfit` 缺省时会尝试按图层 id 别名匹配 |
 | `recommendedFolder` | 否 | 空 | 空态提示里显示的推荐贴图目录，纯文本 |
 
 ### 约束与命名
@@ -153,8 +168,8 @@
   (?:^|[^A-Za-z0-9])(<图层 id 之一>)[_-](<视角 id 之一>)\.(png|webp|jpe?g)$
   ```
 
-- 图层 / 视角 id 会按长度从长到短匹配，避免 `Hair` 被 `HairLong` 抢先；`roles` 找不到时会尝试别名：`body/torso`、`head/face`、`hair`。
-- 名称前必须是开头或非字母数字字符，所以 `demo_Hero_front.png`、`Hero-front.png` 都能识别，`myHero_front.png` 不能识别。
+- 图层 / 视角 id 会按长度从长到短匹配，避免 `Hair` 被 `HairLong` 抢先；`roles` 找不到时会尝试别名：`body/torso`、`outfit/clothes/clothing/apparel/coat/dress/shirt`、`head/face`、`hair`。
+- 名称前必须是开头或非字母数字字符，所以 `demo_Hero_front.png`、`Hero-front.png` 都能识别，`myHero_front.png` 不能识别。内置预设还支持通过「导入衣服」使用任意文件名的衣服图（见 §1.1）。
 
 ### 创建自定义预设的步骤
 
@@ -167,15 +182,22 @@
 
 > 预设只保存在当前页面内存中，刷新页面会回到内置 OT 预设；请务必导出保存为文件。
 
-### 内置预设的 9 个图层名
+### 内置预设的图层与贴图（12 张）
 
-OT 预设导出文件名示例：`OT_OverlimitResearcher_<图层>_<视角>.png`：
+OT 预设导出文件名示例：`OT_OverlimitResearcher_<图层>_<视角>.png`（共 4 图层 × 3 视角 = 12 张，`Outfit` 可缺省）：
 
-| 图层 id | 标签 | 视角 id | 标签 |
+| 图层 id | 标签 | 绘制顺序 | 说明 |
 | --- | --- | --- | --- |
-| `Body` | 躯干 | `south` | 正面 |
-| `Head` | 头面部 | `east` | 侧面 |
-| `Hair` | 头发 | `north` | 背面 |
+| `Body` | 躯干 | 最底 | 身体底图，合成偏移三视角均为 `[56, 120]` |
+| `Outfit` | 衣服 | Body 之上、Head 之下 | 默认实验服，合成偏移与 Body 相同；可由「导入衣服」替换 |
+| `Head` | 头面部 | Outfit 之上 | east 偏移 `[104, -56]`，south / north `[56, -56]` |
+| `Hair` | 头发 | 最顶 | 偏移同 Head |
+
+| 视角 id | 标签 |
+| --- | --- |
+| `south` | 正面 |
+| `east` | 侧面 |
+| `north` | 背面 |
 
 ## 4. 离线写回脚本参考
 
@@ -191,6 +213,8 @@ python tools/apply_adjustments.py <adjust.json> --textures <贴图目录> [--out
 | `--write` | 原地覆盖模式：先备份受影响文件，再写回 `--textures` 目录；与 `--out` 互斥 |
 | `--backup-dir DIR` | 配合 `--write` 指定备份目录（不存在会自动创建）；不传时在 `--textures` 下新建唯一 `backup_YYYYMMDD_HHMMSS[_n]/`；**不能等于 `--textures`** |
 | `--version` | 显示脚本版本 |
+
+> 衣服图层若带 `"normalizeToCanvas": true`，脚本会自动把非 `canvas × canvas` 的源衣服图先整张等比 contain 居中放入透明 `canvas × canvas` 画布，再照常缩放 / 平移；结果里的 `normalizeToCanvas` 表明是否做了这一步。
 
 常用命令：
 
@@ -215,7 +239,7 @@ python tools/apply_adjustments.py texture_adjust_20261221_134000.json --textures
 ```json
 {
   "tool": "RimTAE apply_adjustments.py",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "appliedAt": "2026-12-21T13:45:00",
   "jsonPath": "/path/to/adjust.json",
   "texturesDir": "/path/to/textures",
@@ -229,6 +253,7 @@ python tools/apply_adjustments.py texture_adjust_20261221_134000.json --textures
       "size": 466,
       "tx": 26,
       "ty": 13,
+      "normalizeToCanvas": false,
       "source": "/path/to/textures/OT_OverlimitResearcher_Hair_south.png",
       "output": "/path/to/candidates/OT_OverlimitResearcher_Hair_south.png",
       "sourceSha256": "…",
@@ -250,7 +275,7 @@ python tools/apply_adjustments.py texture_adjust_20261221_134000.json --textures
 | 错误信息 | 原因与处理 |
 | --- | --- |
 | `source texture not found in ...: tried ...` | JSON 里的 `loadedName` / `file` 在 `--textures` 里找不到；确认贴图目录选对、文件名一致，或在 JSON 里改成当前文件名（优先改 `loadedName`） |
-| `source texture is 1024x1024, expected 512x512` | 源图不是当前预设的方形画布尺寸；检查 `canvas` 或换正确尺寸的源图 |
+| `source texture is 1024x1024, expected 512x512` | 源图不是当前预设的方形画布尺寸；检查 `canvas` 或换正确尺寸的源图。衣服图层通过「导入衣服」读入非 512 图时 JSON 会带 `normalizeToCanvas: true`，脚本会自动归一化；若手工删掉了这个字段就会报此错 |
 | `--out must differ from --textures` | 候选模式必须输出到另一个目录；想覆盖就用 `--write` |
 | `--backup-dir must differ from --textures` | 备份目录不能就是贴图目录本身；换一个子目录或其它目录 |
 | `multiple entries resolve to the same output file name` | 同一个视角 / 图层重复，或不同源文件导出成同一个名字；检查 JSON 条目的 `file` |
@@ -262,7 +287,8 @@ python tools/apply_adjustments.py texture_adjust_20261221_134000.json --textures
 
 - 看提示条「已加载 x/y 张；忽略未识别 n 个」；确认文件名里 `图层id_视角id` 前是开头或非字母数字字符（如 `_`、`-`、空格），扩展名是 `.png/.webp/.jpg/.jpeg`。
 - 一个目录里有多份同名图层时，只加载路径最浅的一份；`backup_*`、`.git`、`__MACOSX`、`._*` 会被静默忽略。
-- 文件尺寸与预设 `canvas` 不一致时会被跳过，并在提示条显示跳过数量。
+- 文件尺寸与预设 `canvas` 不一致时会被跳过，并在提示条显示跳过数量；只有衣服图层 `Outfit` 例外：可通过「导入衣服」读入任意尺寸图片并整图等比居中放入画布（不会变形或裁切）。
+- 衣服贴图未出现：确认已加载 `Outfit` 图层（内置预设 12 张全部加载），或点「导入衣服」手动选择；多张衣服图无法分辨视角时，把文件名加上 `正面 / 侧面 / 背面`（或 `south / east / north`）再导入。
 
 **「直接保存到贴图文件夹」不可用**
 

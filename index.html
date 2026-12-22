@@ -157,6 +157,8 @@
         <input id="dirInput" type="file" webkitdirectory multiple hidden>
         <label class="btn" for="fileInput" title="手动多选若干张贴图" data-en-title="Manually select one or more textures" data-en="Load files">加载贴图</label>
         <input id="fileInput" type="file" accept="image/png,image/webp,image/jpeg,image/*" multiple hidden>
+        <label class="btn" for="outfitInput" id="lblImportOutfit" title="把衣服贴图导入「衣服 Outfit」图层：文件名可任意，包含正面/侧面/背面（或 south/east/north）自动分视角；单张默认当前视角；非 512×512 图片按原比例居中放入 512 画布。导入后可像其它图层一样整图拖动与等比缩放" data-en-title="Import clothing textures into the Outfit layer: any file name; 正面/侧面/背面 or south/east/north in the name selects the view; a single file goes to the current view; non-512×512 images are scaled proportionally and centered on the 512 canvas. Move / scale the whole image like any other layer" data-en="Import outfit">导入衣服</label>
+        <input id="outfitInput" type="file" accept="image/png,image/webp,image/jpeg,image/*" multiple hidden>
         <label class="btn" for="jsonInput" id="lblImportJson" title="导入之前导出的调整 JSON，继续编辑" data-en-title="Import a previously exported adjustment JSON and continue editing" data-en="Import JSON">导入 JSON</label>
         <input id="jsonInput" type="file" accept=".json,application/json" hidden>
         <button id="btnExportJson" class="btn" data-en="Export JSON">导出 JSON</button>
@@ -269,7 +271,7 @@
    ============================================================ */
 const APP_NAME = 'RimTAE';
 const APP_FULL_NAME = 'RimworldTextureAlignEditor';
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const EDITOR_VERSION = 1;
 const DPR = 2;
 
@@ -285,7 +287,7 @@ function readStoredLang() {
 let LANG = readStoredLang();
 function tr(zh, en) { return LANG === 'en' ? en : zh; }
 
-// 默认内置预设：修改版《超限科技：百倍核心》的 OT_OverlimitResearcher（9 张 512×512 贴图）
+// 默认内置预设：修改版《超限科技：百倍核心》的 OT_OverlimitResearcher（躯干 / 衣服 / 头面部 / 头发 × 3 视角，共 12 张 512×512 贴图；衣服 Outfit 可缺省）
 const DEFAULT_PRESET = {
   id: 'ot-overlimit-researcher',
   name: 'OT_OverlimitResearcher',
@@ -303,15 +305,16 @@ const DEFAULT_PRESET = {
   ],
   layers: [
     { id: 'Body', label: '躯干', labelEn: 'Body' },
+    { id: 'Outfit', label: '衣服', labelEn: 'Outfit' },
     { id: 'Head', label: '头面部', labelEn: 'Head' },
     { id: 'Hair', label: '头发', labelEn: 'Hair' }
   ],
   offsets: {
-    south: { Body: [56, 120], Head: [56, -56],  Hair: [56, -56] },
-    north: { Body: [56, 120], Head: [56, -56],  Hair: [56, -56] },
-    east:  { Body: [56, 120], Head: [104, -56], Hair: [104, -56] }
+    south: { Body: [56, 120], Outfit: [56, 120], Head: [56, -56],  Hair: [56, -56] },
+    north: { Body: [56, 120], Outfit: [56, 120], Head: [56, -56],  Hair: [56, -56] },
+    east:  { Body: [56, 120], Outfit: [56, 120], Head: [104, -56], Hair: [104, -56] }
   },
-  roles: { body: 'Body', head: 'Head', hair: 'Hair' },
+  roles: { body: 'Body', outfit: 'Outfit', head: 'Head', hair: 'Hair' },
   recommendedFolder: 'Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher'
 };
 
@@ -379,6 +382,7 @@ function normalizePreset(raw) {
   const validRole = v => (typeof v === 'string' && layers.some(l => l.id === v)) ? v : null;
   const roles = {
     body: validRole(rr.body) || findRole('body', 'torso'),
+    outfit: validRole(rr.outfit) || findRole('outfit', 'clothes', 'clothing', 'apparel', 'coat', 'dress', 'shirt'),
     head: validRole(rr.head) || findRole('head', 'face'),
     hair: validRole(rr.hair) || findRole('hair')
   };
@@ -508,6 +512,74 @@ function parseFileName(name) {
   return { layer, view };
 }
 
+/* ---------- 衣服（Outfit）图层辅助：角色识别、视角别名、任意文件名导入 ---------- */
+const OUTFIT_ID_HINTS = ['outfit', 'clothes', 'clothing', 'apparel', 'coat', 'dress', 'shirt', 'uniform', 'garment'];
+const OUTFIT_NAME_HINTS = ['outfit', 'cloth', 'clothes', 'clothing', 'apparel', 'coat', 'robe', 'dress', 'shirt', 'suit', 'uniform', 'jacket', 'armor', 'garment', '实验服', '衣服', '服装', '外套', '大衣', '大褂', '护甲'];
+const OUTFIT_VIEW_HINTS = [
+  { views: ['south', 'front'], tokens: ['south', 'front', 'frontview', '正面', '前视', '前视图', '前'] },
+  { views: ['east', 'side'], tokens: ['east', 'side', 'sideview', '侧面', '侧视', '侧视图', '侧'] },
+  { views: ['north', 'back'], tokens: ['north', 'back', 'backview', 'rear', '背面', '后视', '后视图', '背', '后'] }
+];
+
+function outfitLayerId() {
+  if (preset.roles && preset.roles.outfit && LAYERS.some(l => l.id === preset.roles.outfit)) return preset.roles.outfit;
+  const hit = LAYERS.find(l => OUTFIT_ID_HINTS.includes(l.id.toLowerCase()));
+  return hit ? hit.id : null;
+}
+
+function asciiTokenRe(token) {
+  return new RegExp('(?:^|[^a-z0-9])' + escRegExp(token) + '(?:[^a-z0-9]|$)');
+}
+
+function detectOutfitView(name) {
+  const base = String(name || '').replace(/\.[^.\\/]+$/, '').toLowerCase();
+  const sortedViews = VIEWS.slice().sort((a, b) => b.id.length - a.id.length);
+  for (const v of sortedViews) {
+    if (asciiTokenRe(v.id.toLowerCase()).test(base)) return v.id;
+  }
+  for (const group of OUTFIT_VIEW_HINTS) {
+    for (const token of group.tokens) {
+      const hit = /^[a-z0-9]+$/.test(token) ? asciiTokenRe(token).test(base) : base.includes(token);
+      if (!hit) continue;
+      const target = VIEWS.find(v => group.views.includes(v.id.toLowerCase()));
+      if (target) return target.id;
+    }
+  }
+  return null;
+}
+
+function looksLikeOutfitName(name) {
+  const lower = String(name || '').toLowerCase();
+  return OUTFIT_NAME_HINTS.some(t => lower.includes(t));
+}
+
+function parseOutfitFallback(name) {
+  const layer = outfitLayerId();
+  if (!layer || !looksLikeOutfitName(name)) return null;
+  const view = detectOutfitView(name);
+  return view ? { layer, view } : null;
+}
+
+// 将任意尺寸的衣服图片整图等比缩放（contain）居中放入 BASE×BASE 透明画布，不变形、不裁切。
+function fitImageToCanvas(img) {
+  const w = img.naturalWidth || img.width || 0;
+  const h = img.naturalHeight || img.height || 0;
+  if (w === BASE && h === BASE) return { img, normalizedFrom: null };
+  if (!w || !h) throw new Error(tr('图片尺寸无效', 'Invalid image dimensions'));
+  const c = document.createElement('canvas');
+  c.width = BASE; c.height = BASE;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  const sc = Math.min(BASE / w, BASE / h);
+  const dw = Math.max(1, Math.round(w * sc));
+  const dh = Math.max(1, Math.round(h * sc));
+  const dx = Math.floor((BASE - dw) / 2);
+  const dy = Math.floor((BASE - dh) / 2);
+  g.drawImage(img, dx, dy, dw, dh);
+  return { img: c, normalizedFrom: [w, h] };
+}
+
 function loadImageFromFile(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -573,7 +645,7 @@ async function handleFiles(fileList) {
   const parsed = [], unknown = [], ignored = [];
   for (const f of files) {
     if (isIgnoredFile(f)) { ignored.push(f.name); continue; }
-    const p = parseFileName(f.name);
+    const p = parseFileName(f.name) || parseOutfitFallback(f.name);
     if (p) parsed.push({ file: f, ...p, depth: (f.webkitRelativePath || f.name).split('/').length });
     else unknown.push(f.name);
   }
@@ -598,18 +670,27 @@ async function handleFiles(fileList) {
   state.history = []; state.future = [];
   bboxCache.clear();
 
-  let loaded = 0;
+  let loaded = 0, normalizedCount = 0;
   const badSize = [], failed = [];
   for (const { file, layer, view } of chosen) {
     try {
-      const img = await loadImageFromFile(file);
+      let img = await loadImageFromFile(file);
+      let normalizedFrom = null;
       if (img.naturalWidth !== BASE || img.naturalHeight !== BASE) {
-        badSize.push(file.name + tr('（', ' (') + img.naturalWidth + '×' + img.naturalHeight + tr('）', ')'));
-        continue;
+        // 衣服图层允许任意尺寸图片：整图按原比例（contain）居中放入 BASE 画布，不变形、不裁切
+        if (layer === outfitLayerId()) {
+          const fitted = fitImageToCanvas(img);
+          img = fitted.img;
+          normalizedFrom = fitted.normalizedFrom;
+          normalizedCount++;
+        } else {
+          badSize.push(file.name + tr('（', ' (') + img.naturalWidth + '×' + img.naturalHeight + tr('）', ')'));
+          continue;
+        }
       }
       const meta = analyzeImage(img);
       const k = keyOf(layer, view);
-      state.images[k] = { img, name: file.name, bbox: meta.bbox, alpha: meta.alpha };
+      state.images[k] = { img, name: file.name, bbox: meta.bbox, alpha: meta.alpha, normalizedFrom };
       state.xf[k] = { size: BASE, tx: 0, ty: 0 };
       loaded++;
     } catch (err) {
@@ -635,11 +716,105 @@ async function handleFiles(fileList) {
   renderAll();
   const notes = [];
   if (loaded) notes.push(tr(`已加载 ${loaded}/${LAYERS.length * VIEWS.length} 张贴图`, `Loaded ${loaded}/${LAYERS.length * VIEWS.length} textures`));
+  if (normalizedCount) notes.push(tr(`其中 ${normalizedCount} 张衣服图非 ${BASE}×${BASE}，已按原比例居中放入 ${BASE} 画布`, `${normalizedCount} outfit image(s) were not ${BASE}×${BASE}; fitted proportionally and centered on the ${BASE} canvas`));
   if (badSize.length) notes.push(tr(`跳过尺寸不符 ${badSize.length} 张（需 ${BASE}×${BASE}）：${badSize.slice(0, 3).join('、')}`, `Skipped ${badSize.length} mismatched size(s) (need ${BASE}×${BASE}): ${badSize.slice(0, 3).join(', ')}`));
   if (duplicates.length) notes.push(tr(`忽略重复 ${duplicates.length} 张`, `Ignored ${duplicates.length} duplicate(s)`));
   if (failed.length) notes.push(tr(`读取失败 ${failed.length} 张`, `Failed to read ${failed.length} file(s)`));
   if (unknown.length) notes.push(tr(`忽略未识别 ${unknown.length} 个文件`, `Ignored ${unknown.length} unrecognized file(s)`));
   if (!loaded) notes.unshift(tr('未能加载任何贴图', 'No textures were loaded'));
+  toast(notes.join(tr('；', '; ')));
+}
+
+/* 导入衣服：只替换/写入 Outfit 图层，不影响已加载的躯干 / 头面部 / 头发及其调整 */
+async function handleOutfitFiles(fileList) {
+  const layer = outfitLayerId();
+  if (!layer) {
+    toast(tr(
+      '当前预设没有「衣服」图层：请先在预设 layers 中添加 Outfit（或在 roles 中指定 outfit），或恢复内置预设',
+      'This preset has no Outfit layer: add an Outfit layer (or set roles.outfit) in the preset JSON, or restore the built-in preset'
+    ));
+    return;
+  }
+  const files = Array.from(fileList || []).filter(f => !isIgnoredFile(f));
+  if (!files.length) return;
+
+  const mapped = [], unresolved = [], duplicates = [];
+  const seenViews = new Set();
+  for (const f of files) {
+    const parsed = parseFileName(f.name);
+    let view = (parsed && parsed.layer === layer) ? parsed.view : null;
+    if (!view) view = detectOutfitView(f.name);
+    if (!view) { unresolved.push(f); continue; }
+    if (seenViews.has(view)) { duplicates.push(f.name); continue; }
+    seenViews.add(view);
+    mapped.push({ file: f, layer, view });
+  }
+  // 单张且文件名不含视角 → 放进当前视角
+  if (!mapped.length && unresolved.length === 1 && files.length === 1) {
+    mapped.push({ file: unresolved.pop(), layer, view: state.view });
+    seenViews.add(state.view);
+  } else if (unresolved.length === 1) {
+    // 只有一张缺视角、且恰好只剩一个视角未分配 → 自动补到该视角
+    const freeViews = VIEWS.filter(v => !seenViews.has(v.id) && !getItem(layer, v.id));
+    if (freeViews.length === 1) {
+      mapped.push({ file: unresolved.pop(), layer, view: freeViews[0].id });
+      seenViews.add(freeViews[0].id);
+    }
+  }
+  if (!mapped.length) {
+    toast(tr(
+      '未识别到衣服的视角：多张图片时请在文件名中包含 正面/侧面/背面（或 south/east/north），例如 Outfit_south.png、实验服_正面.png',
+      'Could not detect a view for the outfit image(s): include 正面/侧面/背面 (or south/east/north) in the file name, e.g. Outfit_south.png'
+    ));
+    return;
+  }
+
+  const willReplaceChanged = mapped.some(m => getItem(m.layer, m.view) && isChanged(m.layer, m.view));
+  if (willReplaceChanged) {
+    if (!window.confirm(tr(
+      '导入会替换已加载的衣服图层并重置它的位置 / 缩放调整（其它图层不受影响），确定继续吗？',
+      'Importing will replace the loaded Outfit layer(s) and reset their position / scale adjustments (other layers are untouched). Continue?'
+    ))) return;
+  }
+
+  const updates = [], failed = [];
+  let normalizedCount = 0;
+  for (const m of mapped) {
+    try {
+      const raw = await loadImageFromFile(m.file);
+      const fitted = fitImageToCanvas(raw);
+      if (fitted.normalizedFrom) normalizedCount++;
+      const meta = analyzeImage(fitted.img);
+      updates.push({ m, img: fitted.img, normalizedFrom: fitted.normalizedFrom, meta });
+    } catch (err) {
+      console.error(err);
+      failed.push(m.file.name);
+    }
+  }
+  if (!updates.length) {
+    toast(tr('衣服贴图读取失败', 'Failed to read the outfit texture(s)'));
+    return;
+  }
+
+  pushHistory();
+  for (const u of updates) {
+    const k = keyOf(u.m.layer, u.m.view);
+    state.images[k] = { img: u.img, name: u.m.file.name, bbox: u.meta.bbox, alpha: u.meta.alpha, normalizedFrom: u.normalizedFrom };
+    state.xf[k] = { size: BASE, tx: 0, ty: 0 };
+  }
+  bboxCache.clear();
+  state.selected = layer;
+  state.view = updates[0].m.view;
+  renderAll();
+
+  const notes = [tr(`已导入衣服图层 ${updates.length} 张（${LAYER_LABEL[layer]} ${layer}），可整图拖动 / 等比缩放`, `Imported ${updates.length} outfit texture(s) into ${LAYER_LABEL[layer]} (${layer}); drag / scale the whole image`)];
+  if (normalizedCount) notes.push(tr(`其中 ${normalizedCount} 张非 ${BASE}×${BASE}，已按原比例居中放入 ${BASE} 画布（不变形、不裁切）`, `${normalizedCount} non-${BASE}×${BASE} image(s) were fitted proportionally and centered on the ${BASE} canvas (no distortion, no cropping)`));
+  if (duplicates.length) notes.push(tr(`忽略同一视角重复 ${duplicates.length} 张`, `Ignored ${duplicates.length} duplicate view(s)`));
+  if (failed.length) notes.push(tr(`读取失败 ${failed.length} 张：`, `Failed to read ${failed.length}: `) + failed.slice(0, 3).join(tr('、', ', ')));
+  if (unresolved.length) notes.push(tr(
+    `未识别视角 ${unresolved.length} 张（文件名请含 正面/侧面/背面 或 south/east/north）：`,
+    `${unresolved.length} file(s) had no recognizable view (include 正面/侧面/背面 or south/east/north): `
+  ) + unresolved.slice(0, 3).map(f => f.name).join(tr('、', ', ')));
   toast(notes.join(tr('；', '; ')));
 }
 
@@ -1106,12 +1281,14 @@ function renderHelp() {
   if (LANG === 'en') {
     list.innerHTML =
       `<li>Click “Load folder” to choose the texture directory, or “Load files” to multi-select. OT preset folder: <code id="helpFolderPath">${folder}</code>.</li>` +
+      `<li>“Import outfit” imports clothing into the <b>Outfit</b> layer: any file name works; include 正面/侧面/背面 (or south/east/north) to pick the view, and a single file goes to the current view. Images not ${BASE}×${BASE} are fitted proportionally and centered on the ${BASE} canvas. Move / scale the whole image exactly like other layers; other layers stay untouched.</li>` +
       `<li>In “Compose view”, drag any layer = <b>translate the whole image</b>; drag the orange corner handle or use the scale slider = <b>uniformly scale the whole image</b>. No local warping.</li>` +
       `<li>“Export JSON” saves the parameters; import that JSON on any computer to resume editing.</li>` +
       `<li>Write back: ① “Export bundle ZIP” and extract over the textures (all browsers); ② in Chromium, “Save directly to texture folder” (auto-backup before writing); ③ or pair the JSON with <code>tools/apply_adjustments.py</code> (Windows / macOS / Linux, premultiplied LANCZOS, most consistent).</li>`;
   } else {
     list.innerHTML =
       `<li>点「加载文件夹」选择贴图目录，或点「加载贴图」多选。OT 预设目录：<code id="helpFolderPath">${folder}</code>。</li>` +
+      `<li>点「导入衣服」可把衣服贴图导入 <b>衣服 Outfit</b> 图层：文件名可任意，含 正面/侧面/背面（或 south/east/north）自动分视角，单张默认当前视角；非 ${BASE} 图片会整图等比居中放入 ${BASE} 画布。导入后同样整图拖动 / 等比缩放，不影响其它图层。</li>` +
       `<li>在「游戏合成」画面里拖动任意图层＝<b>整张图片整体平移</b>；拖动橙色小方块或使用缩放滑杆＝<b>整张图片等比缩放</b>，不做局部变形。</li>` +
       `<li>「导出 JSON」可保存参数，并在任何电脑上通过「导入 JSON」恢复后继续调整。</li>` +
       `<li>写回贴图：①「导出修改包 ZIP」解压覆盖（所有浏览器）；② Chromium 内核可「直接保存到贴图文件夹」（写入前自动备份）；③ 也可用 JSON 配合 <code>tools/apply_adjustments.py</code>（Windows / macOS / Linux，预乘 LANCZOS 结果最稳定）。</li>`;
@@ -1387,6 +1564,10 @@ $('fileInput').addEventListener('change', e => {
   handleFiles(e.target.files);
   e.target.value = '';
 });
+$('outfitInput').addEventListener('change', e => {
+  handleOutfitFiles(e.target.files);
+  e.target.value = '';
+});
 $('dirInput').addEventListener('change', e => {
   handleFiles(e.target.files);
   e.target.value = '';
@@ -1480,6 +1661,10 @@ function collectAdjustData() {
           Number(((xf.ty + xf.size / 2 - BASE / 2) / C).toFixed(3))
         ]
       };
+      if (item.normalizedFrom) {
+        vv[l.id].normalizeToCanvas = true;
+        vv[l.id].sourceSize = item.normalizedFrom.slice();
+      }
     }
     data.views[v.id] = vv;
   }
