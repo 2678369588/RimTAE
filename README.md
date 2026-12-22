@@ -13,7 +13,8 @@
 - **项目预设**：内置 RimWorld mod《超限科技：百倍核心》的 `OT_OverlimitResearcher` 预设（512×512，正面/侧面/背面 × 躯干/头面部/头发 共 9 张角色贴图 + 可选的衣服 `Outfit` 层；自 R128 起实验服是独立衣物，放在 `Textures/Things/OT/Apparel/OT_LabCoat` 的 3 张 `OT_LabCoat_{south,east,north}.png`，用「导入衣服」载入；含双语标签）；支持自定义画布、视角、图层、合成偏移、文件名规则及 `titleEn / subtitleEn / labelEn` 英文文案，可导入 / 导出 / 恢复内置预设。
 - **多种加载方式**：「加载文件夹」（自动过滤 `backup_*`、`.git`、`__MACOSX`、AppleDouble 等重复或垃圾文件）；手动多选贴图；「**导入衣服**」把衣服贴图导入 `Outfit` 图层（任意文件名、自动识别正面/侧面/背面视角、任意尺寸按原比例居中放入 512 画布，只替换衣服层、不影响其它图层已调好的位置）；导入之前导出的调整 JSON 继续编辑。支持 PNG / WebP / JPEG，输出统一为 PNG。
 - **只动整张图**：在画布上拖动图层 = 整图平移；拖右下角小方块或滑杆 = 整图等比缩放（50%–150%）；也可输入「整图中心 X/Y」偏移（逻辑 px）；方向键微调、Shift+方向键加速、撤销 / 重做、单层重置。
-- **所见即所得**：正面 / 侧面 / 背面切换，「游戏合成」与「单层 512 纹理」两种视图，可选「仅显示选中层」「参考线」「选中层 512 边界」；参考线包含发顶 / 头顶 / 下巴 / 腿部的水平基线与头中线 / 发中线的竖直基线，方便核对比例与贴合；右侧 512×512 实时预览就是会导出的贴图内容。支持带透明边的贴图，画布用深色棋盘格显示。
+- **人物着装预览**：顶部有「人物着装预览」只读大图视图，右侧还有常驻的「人物着装预览」卡片——按游戏内绘制顺序 Body → Outfit → Head → Hair 实时合成当前视角，自动聚焦人物；勾选框「显示衣服（Outfit）」可一键对比穿 / 不穿外套。在「游戏合成」里拖动 / 缩放 / 切视角后预览立即更新；只导入衣服时也能直接预览衣服本体。
+- **所见即所得**：正面 / 侧面 / 背面切换，「游戏合成」「人物着装预览」与「单层 512 纹理」三种视图，可选「仅显示选中层」「参考线」「选中层 512 边界」；参考线包含发顶 / 头顶 / 下巴 / 腿部的水平基线与头中线 / 发中线的竖直基线，方便核对比例与贴合；右侧 512×512 实时预览就是会导出的贴图内容。支持带透明边的贴图，画布用深色棋盘格显示。
 - **多种导出**：导出调整 JSON；导出当前层 PNG；导出全部修改 PNG；**导出修改包 ZIP**（修改后的 PNG + 调整 JSON + 中英说明，所有现代浏览器可用）。
 - **直接写回（Chromium）**：Chrome / Edge / Opera / Brave 点「直接保存到贴图文件夹…」，写入前自动创建 `backup_YYYYMMDD_HHMMSS[_n]` 备份，写完后把新贴图作为基准，不会重复叠加。Firefox / Safari 点击同一按钮会自动改为下载 ZIP。
 - **离线写回脚本**：`tools/apply_adjustments.py`（Python 3.8+ / Pillow，Windows / macOS / Linux）读取调整 JSON，支持非破坏性候选输出 `--out` 与原地覆盖 `--write`（自动备份、原子写入、校验画布尺寸、输出 `apply_report.json`）。
@@ -32,7 +33,7 @@
    - Chrome / Edge：点「**直接保存到贴图文件夹…**」，选择贴图目录即可写回（自动备份）；或
    - 点「**导出 JSON**」，用下面的离线脚本或另一台电脑上的编辑器复现。
 
-> 角色目录只放 9 张 Body / Head / Hair 贴图（也可手动多选）；或点「导入 JSON」恢复上次调整参数。调整外套时先加载角色目录，再点「**导入衣服**」选择独立衣物目录 `Mods/OverlimitTechnology/Textures/Things/OT/Apparel/OT_LabCoat` 里的 `OT_LabCoat_south.png / _east.png / _north.png`，导入后和头发、头面部一样整图拖动、等比缩放；导出时保持 `OT_LabCoat_*.png` 原文件名，可直接写回该衣物目录。
+> 角色目录只放 9 张 Body / Head / Hair 贴图（也可手动多选）；或点「导入 JSON」恢复上次调整参数。调整外套时先加载角色目录，再点「**导入衣服**」选择独立衣物目录 `Mods/OverlimitTechnology/Textures/Things/OT/Apparel/OT_LabCoat` 里的 `OT_LabCoat_south.png / _east.png / _north.png`，导入后和头发、头面部一样整图拖动、等比缩放；右侧「人物着装预览」卡片会立刻显示外套穿在角色身上的效果，需要大图时点顶部「人物着装预览」页签（可勾 / 取消「显示衣服（Outfit）」对比）。导出时保持 `OT_LabCoat_*.png` 原文件名，可直接写回该衣物目录。
 
 ### 方式 B：发布到 GitHub Pages
 
@@ -53,6 +54,9 @@
 | 「加载文件夹」 | 选择整个贴图目录，自动按 `图层_视角` 识别文件，忽略备份 / 隐藏垃圾文件；同名图层取路径最浅的一份 |
 | 「加载贴图」 | 手动多选若干张图，按住 Ctrl/⌘ 追加 |
 | 「导入衣服」 | 把衣服贴图导入「衣服 Outfit」图层：文件名可任意，含 `正面/侧面/背面` 或 `south/east/north` 自动分视角，单张默认当前视角；非 512×512 图片按原比例居中放入 512 画布；只替换衣服层，不影响其它图层；导入后同样整图拖动 / 等比缩放 |
+| 顶部「人物着装预览」 | 只读大图预览：按游戏内顺序（躯干 → 衣服 → 头部 → 头发）自动聚焦人物合成当前视角；不显示参考线 / 选中框 / 缩放把手，画布不可拖动，右侧移动缩放控件与方向键编辑暂时禁用；点「游戏合成」返回编辑 |
+| 右侧「人物着装预览」卡片 | 随时显示当前视角的着装合成预览；调整位置 / 缩放 / 切视角 / 切换语言都会实时刷新，卡片下方提示当前合成状态；只导入衣服时显示衣服本体并提示先加载角色贴图 |
+| 「显示衣服（Outfit）」 | 在预览中临时隐藏 / 显示衣服层（只影响预览，不改贴图、JSON 与导出；取景框保持不动，方便对比穿 / 不穿） |
 | 「导入 JSON」 | 读取之前导出的调整 JSON；兼容早期单预设版本导出的旧格式 |
 | 画布上拖动图层 | 整张图片整体平移（按逻辑像素吸附） |
 | 拖右下角橙色小方块 | 整张图片绕中心等比缩放 |
@@ -206,7 +210,7 @@ Windows 上若 `python` 不可用，可改用 `py`；macOS / Linux 上一般用 
 
 ```text
 RimTAE/
-├── index.html                          # 单文件编辑器（v1.2.1，离线可用，中英双语）
+├── index.html                          # 单文件编辑器（v1.3.0，离线可用，中英双语）
 ├── presets/
 │   └── ot-overlimit-researcher.json    # 内置 OT_OverlimitResearcher 预设文件（含双语标签）
 ├── tools/
@@ -234,7 +238,7 @@ python -m unittest discover -s tools -v
 
 `tools/test_apply_adjustments.py` 会在临时目录里生成合成透明贴图，验证整图等比缩放 + 平移、负偏移裁切、候选模式、原地写入与备份、旧版 JSON 兼容、JPEG 源输出 PNG、画布尺寸校验、空操作跳过、冲突参数拒绝、Outfit 图层写回、非画布尺寸衣服图归一化等 14 项行为。
 
-编辑器本身为纯前端单文件：在 Chrome 中打开 `index.html` 后，用真实贴图走一遍「加载文件夹 → 拖动 / 缩放 / 输入偏移 → 导出 JSON / ZIP → 导入 JSON → 恢复内置预设」即可验证；右上角切到 EN 可检查全界面英文与切回中文。仓库 CI 也会检查 Python 语法、所有 JSON 可解析，以及 `index.html` 不含外部 http(s) 资源或本机绝对路径。
+编辑器本身为纯前端单文件：在 Chrome 中打开 `index.html` 后，用真实贴图走一遍「加载文件夹 → 拖动 / 缩放 / 输入偏移 → 切换着装预览 / 显示衣服开关 → 导出 JSON / ZIP → 导入 JSON → 恢复内置预设」即可验证；右上角切到 EN 可检查全界面英文、着装预览卡片与提示文案并切回中文。仓库 CI 也会检查 Python 语法、所有 JSON 可解析，以及 `index.html` 不含外部 http(s) 资源或本机绝对路径。
 
 ## 已知限制与隐私
 
@@ -254,8 +258,9 @@ python -m unittest discover -s tools -v
 
 - **Run it**: double-click `index.html` (works from `file://`), or publish the repository on GitHub Pages (Settings → Pages → Deploy from branch → `main` / root). No build, no server, no CDN, no fonts fetched.
 - **Bilingual UI**: use the `Language: ZH / EN` switch at the top-right of the header to switch the entire interface between Chinese and English (buttons, panels, view / layer tabs, canvas guide labels, status line, toasts and confirm dialogs). Chinese is the default; the choice is stored in `localStorage` on that computer.
-- **Use it**: load a texture folder (nested `backup_*`, `.git`, `__MACOSX` and AppleDouble files are ignored) or select files manually; drag a layer to move the whole image, drag the corner handle / slider to scale it uniformly, type center offsets in logical pixels, nudge with arrow keys, undo / redo. Switch front / side / back views and compare compose vs raw texture. Export an adjustment JSON (re-importable on any machine), PNG(s), or a **bundle ZIP** (changed PNGs + JSON + README) in any modern browser.
+- **Use it**: load a texture folder (nested `backup_*`, `.git`, `__MACOSX` and AppleDouble files are ignored) or select files manually; drag a layer to move the whole image, drag the corner handle / slider to scale it uniformly, type center offsets in logical pixels, nudge with arrow keys, undo / redo. Switch front / side / back views and compare compose view, read-only worn preview and single raw texture. Export an adjustment JSON (re-importable on any machine), PNG(s), or a **bundle ZIP** (changed PNGs + JSON + README) in any modern browser.
 - **Outfit layer & “Import outfit”**: the built-in preset includes a 4th `Outfit` layer (9 character textures Body / Head / Hair + optional 3 outfit textures) drawn between Body and Head. Since R128 the lab coat is separate apparel in `Textures/Things/OT/Apparel/OT_LabCoat` (`OT_LabCoat_{south,east,north}.png`); load the character folder first, then use “Import outfit” to load the coat (export keeps the `OT_LabCoat_*.png` names so it writes straight back to that folder). The **Import outfit** button loads clothing textures with practically any file name: `正面 / 侧面 / 背面` (or `south / east / north`, `front / side / back`) in the name selects the view; a single file goes to the current view. Non-512×512 clothing images are scaled proportionally (contain) and centered on the 512 canvas without distortion or cropping (recorded as `"normalizeToCanvas": true` + `sourceSize` in the JSON; the CLI applies the same normalization). Importing replaces only the Outfit layer and keeps other layers and their adjustments untouched; the imported outfit can then be moved / scaled as a whole image like any other layer.
+- **Worn preview**: switch the top tab to **“Worn preview”** for a clean read-only large composite, or watch the always-visible **“Character worn preview”** card on the right while editing. It composites `Body → Outfit → Head → Hair` in in-game order for the current view with the current position / scale of each layer, auto-fits the character and re-renders live as you move / scale layers or switch views. The **“Show outfit layer”** checkbox temporarily hides / shows the outfit for comparison without changing the textures, JSON or exports (framing stays fixed). Importing only the outfit still previews the clothing itself and reminds you to load the character folder.
 - **Write back**:
   - Chromium desktop: **Save directly to texture folder…** backs up originals into `backup_YYYYMMDD_HHMMSS[_n]/` and overwrites changed PNGs atomically; other browsers automatically fall back to downloading the bundle ZIP.
   - Any OS: **`tools/apply_adjustments.py`** (Python 3.8+, Pillow):

@@ -3,6 +3,25 @@
 All notable changes to RimTAE (RimworldTextureAlignEditor) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.0] - 2026-12-22
+
+Added a dedicated **character worn preview** so an imported outfit can be previewed worn on the character in in-game order, while keeping the transform model unchanged (whole-image uniform scale + translation only).
+
+### Added
+
+- Third top view **「人物着装预览」 / “Worn preview”** (`#modeSeg button[data-mode="worn"]`): a clean, read-only large composite in the main canvas. It draws `Body → Outfit → Head → Hair` in preset order with the current transform of every layer, auto-fits the character, hides guides / selection box / handles, ignores canvas drag and disables the edit toggles, layer adjustment controls, arrow-key edits and “Export selected PNG” while active; switching back to 「游戏合成 / Compose view」 restores editing with all positions unchanged.
+- Always-visible right-panel card **「人物着装预览」 / “Character worn preview”** (`#wornPreviewCard`, internal 480×600 4:5 canvas `#wornPreview`): live composite of the current view, refreshed by `renderAll()` after any move / scale / view switch / language switch / import. It works with character textures + outfit, with character textures only (reminds you to import the outfit), and with outfit only (previews the outfit itself and reminds you to load the character folder).
+- Checkbox **「显示衣服（Outfit）」 / “Show outfit layer”** (`#chkWornOutfit`): temporarily hides / shows the outfit layer for before / after comparison. Preview only — textures, JSON and exports are untouched; the auto-framing bbox is computed from all loaded layers (including outfit) so toggling does not make the subject jump in size. Disabled (greyed) when no outfit texture is loaded for the view.
+- Auto-framing (`computeWornCrop` / `wornUnionCompBBox`): union of visible-pixel comp bboxes of all loaded layers for the view, padding `10% × max(w, h)` clamped to 18–72 raw px, expanded to the output aspect ratio (1:1 main canvas, 4:5 card), minimum crop height `0.55 × canvas`.
+- Dynamic bilingual hint / status text: card hint reports view, composite order, hidden-outfit state, missing character or outfit-only cases; status line appends mode notes (`人物着装预览（只读）` / `Worn preview (read-only)` / single texture / compose view) and `syncWornUI()` keeps the card and toggle in sync. Help list and `data-en` labels cover the new mode, card and checkbox.
+- Real-asset browser test (64 checks, headless Chrome CDP): mode buttons, card / toggle states, preview pixels change when coat is added / hidden / re-shown, framing stable across toggle, live update after outfit scale edit, view switching (south / east / north), read-only enforcement (pointer + arrow keys + disabled controls), outfit-only scenario, JSON export unaffected (`appVersion 1.3.0`, `OT_LabCoat_south.png` filename preserved), English UI translations.
+
+### Changed
+
+- `APP_VERSION` and `tools/apply_adjustments.py` bumped to `1.3.0` (CLI transformation behaviour unchanged).
+- `renderAll()` now also redraws `#wornPreview` and calls `syncWornUI()`; `renderStatus()` carries the current mode note; `applyNewPreset()` resets “Show outfit layer” to checked.
+- README (Chinese + English), `docs/USAGE.md` (new §1.2 worn preview), refreshed Chinese / English screenshots, repository structure diagram updated for v1.3.0.
+
 ## [1.2.1] - 2026-12-22
 
 Synced with Overlimit Technology R128: the lab coat is no longer baked into the character textures — it is a separate equippable outer garment. No change to the editor's transform model (whole-image uniform scale + translation only).

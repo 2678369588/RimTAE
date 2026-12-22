@@ -115,6 +115,9 @@
   .readout{font-size:12px;color:#cbd7c3;background:#151c14;border:1px solid var(--line);border-radius:8px;padding:8px 9px;margin:2px 0 10px;line-height:1.55;white-space:pre-line;word-break:break-word}
   .mini-btns{display:flex;gap:8px;flex-wrap:wrap}
   .raw-preview-wrap{width:100%;max-width:230px;margin:2px auto 8px;background:#0f140e;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+  .worn-preview-wrap{position:relative;width:100%;max-width:230px;margin:2px auto 8px;background:#0f140e;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+  #wornPreview{display:block;width:100%;height:auto;aspect-ratio:4/5}
+  .chk.disabled{opacity:.45}
   #rawPreview{display:block;width:100%;height:auto;aspect-ratio:1/1}
   .help ol{margin:0;padding-left:18px;color:#ccd7c5;font-size:12.5px}
   .help li{margin:5px 0}
@@ -175,6 +178,7 @@
         <div class="tab-group" id="viewTabs"></div>
         <div class="seg" id="modeSeg">
           <button data-mode="compose" class="active" data-en="Compose view">游戏合成</button>
+          <button data-mode="worn" data-en="Worn preview">人物着装预览</button>
           <button data-mode="raw" data-en="Single 512 texture">单层 512 纹理</button>
         </div>
       </div>
@@ -228,6 +232,13 @@
         </div>
       </div>
 
+      <div class="card" id="wornPreviewCard">
+        <h2 data-en="Character worn preview">人物着装预览</h2>
+        <div class="worn-preview-wrap"><canvas id="wornPreview" width="480" height="600"></canvas></div>
+        <label class="chk" id="chkWornOutfitLabel" style="margin-bottom:8px"><input id="chkWornOutfit" type="checkbox" checked> <span data-en="Show outfit layer">显示衣服（Outfit）</span></label>
+        <div class="sub" id="wornPreviewHint" style="margin-bottom:2px">尚未加载贴图。</div>
+      </div>
+
       <div class="card">
         <h2 data-en="Export texture · 512×512 live preview">导出贴图 · 512×512 实时预览</h2>
         <div class="raw-preview-wrap"><canvas id="rawPreview" width="512" height="512"></canvas></div>
@@ -271,7 +282,7 @@
    ============================================================ */
 const APP_NAME = 'RimTAE';
 const APP_FULL_NAME = 'RimworldTextureAlignEditor';
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.3.0';
 const EDITOR_VERSION = 1;
 const DPR = 2;
 
@@ -450,7 +461,7 @@ bindPresetGlobals(normalizePreset(DEFAULT_PRESET));
 const state = {
   view: VIEWS[0].id,
   selected: preferredLayerId(),
-  mode: 'compose',        // compose | raw
+  mode: 'compose',        // compose | worn | raw
   images: {},             // `${layer}_${view}` -> { img, name, bbox, alpha }
   xf: {},                 // `${layer}_${view}` -> { size, tx, ty }  都是 raw px
   onlySelected: false,
@@ -465,6 +476,8 @@ const canvas = $('mainCanvas');
 const ctx = canvas.getContext('2d');
 const rawPreview = $('rawPreview');
 const rpCtx = rawPreview.getContext('2d');
+const wornPreview = $('wornPreview');
+const wpCtx = wornPreview.getContext('2d');
 const bboxScratch = document.createElement('canvas');
 bboxScratch.width = BASE; bboxScratch.height = BASE;
 const bboxScratchCtx = bboxScratch.getContext('2d', { willReadFrequently: true });
@@ -1086,6 +1099,164 @@ function drawCompose() {
   ctx.restore();
 }
 
+/* ============================================================
+   人物着装预览（只读）：Body → Outfit → Head → Hair 按游戏内顺序合成
+   ============================================================ */
+function wornShowOutfit() {
+  const el = $('chkWornOutfit');
+  return el ? !!el.checked : true;
+}
+function wornLayerIdsFor(view = state.view, opts = {}) {
+  const outfit = outfitLayerId();
+  const showOutfit = opts.ignoreOutfitToggle ? true : wornShowOutfit();
+  return LAYERS.map(l => l.id).filter(id => {
+    if (outfit && id === outfit && !showOutfit) return false;
+    return !!getItem(id, view);
+  });
+}
+function wornHasCharacter(view = state.view) {
+  const roles = preset.roles || {};
+  const ids = [roles.body, roles.head, roles.hair].filter(Boolean);
+  return ids.some(id => !!getItem(id, view));
+}
+// 取景框包含全部已加载图层（含衣服，不受「显示衣服」开关影响），开关切换时画面不跳动
+function wornUnionCompBBox(view = state.view) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const id of wornLayerIdsFor(view, { ignoreOutfitToggle: true })) {
+    const bb = layerCompBBox(id, view);
+    if (!bb) continue;
+    x0 = Math.min(x0, bb.x0); y0 = Math.min(y0, bb.y0);
+    x1 = Math.max(x1, bb.x1); y1 = Math.max(y1, bb.y1);
+  }
+  if (!isFinite(x0)) return null;
+  return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+}
+function computeWornCrop(view, outW, outH) {
+  const aspect = outW / outH;
+  const bb = wornUnionCompBBox(view);
+  if (!bb) {
+    const h = VS / aspect;
+    return { x: VX, y: VY, w: VS, h };
+  }
+  const pad = Math.max(18, Math.min(72, Math.max(bb.w, bb.h) * 0.10));
+  const cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
+  let w = bb.w + pad * 2, h = bb.h + pad * 2;
+  if (w / h < aspect) w = h * aspect; else h = w / aspect;
+  const minH = BASE * 0.55;   // 只有很小图层时不至于过度放大
+  if (h < minH) { h = minH; w = h * aspect; }
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+}
+function drawWornMessage(ctx2, W, H, text, sub) {
+  ctx2.setTransform(1, 0, 0, 1, 0, 0);
+  ctx2.textAlign = 'center';
+  ctx2.textBaseline = 'middle';
+  ctx2.fillStyle = 'rgba(237,242,230,.86)';
+  ctx2.font = '700 ' + Math.max(20, Math.round(W * 0.047)) + 'px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+  ctx2.fillText(text, W / 2, H / 2 - (sub ? W * 0.036 : 0));
+  if (sub) {
+    ctx2.fillStyle = 'rgba(190,205,185,.78)';
+    ctx2.font = '500 ' + Math.max(12, Math.round(W * 0.029)) + 'px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+    ctx2.fillText(sub, W / 2, H / 2 + W * 0.038);
+  }
+  ctx2.textAlign = 'start';
+  ctx2.textBaseline = 'alphabetic';
+}
+function drawWornScene(ctx2, W, H, view, opts = {}) {
+  ctx2.setTransform(1, 0, 0, 1, 0, 0);
+  ctx2.clearRect(0, 0, W, H);
+  drawChecker(ctx2, W, H, opts.cell || 28, opts.c1 || '#232d38', opts.c2 || '#2b3744');
+  const ids = wornLayerIdsFor(view);
+  if (!ids.length) return false;
+  const crop = computeWornCrop(view, W, H);
+  const s = Math.min(W / crop.w, H / crop.h);
+  const ox = (W - crop.w * s) / 2, oy = (H - crop.h * s) / 2;
+  ctx2.setTransform(s, 0, 0, s, ox - crop.x * s, oy - crop.y * s);
+  ctx2.imageSmoothingEnabled = true;
+  ctx2.imageSmoothingQuality = 'high';
+  for (const layer of ids) {
+    const item = getItem(layer, view);
+    if (!item) continue;
+    const xf = getXf(layer, view);
+    const off = OFF[view][layer];
+    ctx2.save();
+    ctx2.beginPath();
+    ctx2.rect(off[0], off[1], BASE, BASE);
+    ctx2.clip();
+    ctx2.drawImage(item.img, off[0] + xf.tx, off[1] + xf.ty, xf.size, xf.size);
+    ctx2.restore();
+  }
+  return true;
+}
+function drawWornMain() {
+  const W = canvas.width, H = canvas.height;
+  const ok = drawWornScene(ctx, W, H, state.view, { cell: 56, c1: '#232d38', c2: '#2b3744' });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!ok) {
+    drawWornMessage(ctx, W, H, tr('暂无可预览的图层', 'Nothing to preview yet'),
+      tr('先加载角色贴图（Body / Head / Hair），再导入衣服', 'Load character textures (Body / Head / Hair), then import an outfit'));
+    return;
+  }
+  if (!wornHasCharacter()) {
+    const txt = tr('仅显示已加载的衣服贴图（未加载角色贴图）', 'Outfit only — character textures not loaded');
+    ctx.font = '600 30px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+    const tw = ctx.measureText(txt).width;
+    const bx = (W - tw) / 2 - 26, by = H - 100, bw = tw + 52, bh = 58;
+    ctx.fillStyle = 'rgba(15,19,13,.72)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = '#ffd28f';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, (W - tw) / 2, by + bh / 2 + 1);
+    ctx.textBaseline = 'alphabetic';
+  }
+}
+function drawWornPreview() {
+  const W = wornPreview.width, H = wornPreview.height;
+  const ok = drawWornScene(wpCtx, W, H, state.view, { cell: 20, c1: '#232d38', c2: '#2b3744' });
+  if (!ok) {
+    drawWornMessage(wpCtx, W, H, tr('尚未加载贴图', 'No textures loaded'),
+      tr('先加载角色贴图，再导入衣服', 'Load character textures, then import outfit'));
+  }
+}
+function wornPreviewHintText() {
+  const outfit = outfitLayerId();
+  const loadedHere = LAYERS.filter(l => getItem(l.id, state.view)).length;
+  const outfitLoaded = !!outfit && !!getItem(outfit, state.view);
+  const charLoaded = wornHasCharacter();
+  const viewLabel = VIEW_LABEL[state.view] || state.view;
+  if (!loadedHere) {
+    return tr('当前视角尚未加载贴图。', 'No textures loaded for this view yet.');
+  }
+  if (!charLoaded && outfitLoaded) {
+    return tr('当前只加载了衣服贴图：先加载角色目录的 Body / Head / Hair，才能看到衣服穿在人物身上的效果。',
+      'Only outfit textures are loaded: load the character folder (Body / Head / Hair) to see the outfit worn on the character.');
+  }
+  if (charLoaded && !outfitLoaded) {
+    return tr('当前视角已加载人物贴图；点「导入衣服」载入外套后，这里会显示穿上衣服的效果。',
+      'Character textures loaded for this view; import the outfit to preview it worn on the character here.');
+  }
+  if (charLoaded && outfitLoaded) {
+    const hidden = !wornShowOutfit();
+    return tr(
+      '当前视角：' + viewLabel + ' · 按游戏内顺序（躯干 → 衣服 → 头部 → 头发）实时合成' + (hidden ? '；当前已隐藏衣服层。' : '；调整位置 / 缩放会立即更新。'),
+      'View: ' + viewLabel + ' · live composite in in-game order (body → outfit → head → hair)' + (hidden ? '; outfit layer is hidden.' : '; updates as you move / scale layers.')
+    );
+  }
+  return tr('这里会按游戏内顺序合成当前视角已加载的图层。', 'Loaded layers for this view are composited in in-game order here.');
+}
+function syncWornUI() {
+  const outfit = outfitLayerId();
+  const box = $('chkWornOutfit');
+  const label = $('chkWornOutfitLabel');
+  if (label) label.style.display = outfit ? '' : 'none';
+  if (box) {
+    const disabled = !(outfit && getItem(outfit, state.view));
+    box.disabled = disabled;
+    if (label) label.classList.toggle('disabled', disabled);
+  }
+  const hint = $('wornPreviewHint');
+  if (hint) hint.textContent = wornPreviewHintText();
+}
+
 function drawRawMain() {
   const W = canvas.width, H = canvas.height;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1115,7 +1286,8 @@ function drawRawMain() {
 }
 
 function drawMain() {
-  if (state.mode === 'raw') drawRawMain();
+  if (state.mode === 'worn') drawWornMain();
+  else if (state.mode === 'raw') drawRawMain();
   else drawCompose();
 }
 
@@ -1164,6 +1336,12 @@ function renderTabs() {
   document.querySelectorAll('#modeSeg button').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.mode === state.mode);
   });
+  const wornMode = state.mode === 'worn';
+  canvas.style.cursor = wornMode ? 'default' : '';
+  ['chkOnly', 'chkBases', 'chkBounds'].forEach(id => {
+    const el = $(id);
+    if (el) el.disabled = wornMode;
+  });
 
   const lt = $('layerTabs');
   lt.innerHTML = '';
@@ -1181,7 +1359,7 @@ function syncControls() {
   const item = getItem();
   const has = !!item;
   $('selLabel').textContent = VIEW_LABEL[state.view] + ' · ' + LAYER_LABEL[state.selected] + '（' + state.selected + '）' + (has ? '' : tr(' · 未加载', ' · not loaded'));
-  const controlsDisabled = !has;
+  const controlsDisabled = !has || state.mode === 'worn';
   ['scaleRange', 'dxInput', 'dyInput', 'btnResetLayer', 'btnExportPng'].forEach(id => $(id).disabled = controlsDisabled);
   const noLoaded = loadedCount() === 0;
   const noChanges = changedCount() === 0;
@@ -1234,12 +1412,15 @@ function renderStatus() {
   if (!n) { $('statusLine').textContent = tr('尚未加载贴图', 'No textures loaded yet'); return; }
   const mods = [];
   for (const v of VIEWS) for (const l of LAYERS) if (getItem(l.id, v.id) && isChanged(l.id, v.id)) mods.push(VIEW_LABEL[v.id] + '·' + LAYER_LABEL[l.id]);
+  const modeNote = state.mode === 'worn'
+    ? tr(' · 人物着装预览（只读）', ' · Worn preview (read-only)')
+    : (state.mode === 'raw' ? tr(' · 单层 512 纹理', ' · Single 512 texture') : tr(' · 游戏合成（可编辑）', ' · Compose view (editable)'));
   $('statusLine').textContent = tr(
     '已加载 ' + n + '/' + total + ' 张贴图 · 当前：' + VIEW_LABEL[state.view] + ' · ' +
     LAYER_LABEL[state.selected] + (mods.length ? ' · 已修改 ' + mods.length + ' 层（' + mods.join('、') + '）' : ' · 尚未修改任何层'),
     'Loaded ' + n + '/' + total + ' textures · Current: ' + VIEW_LABEL[state.view] + ' · ' +
     LAYER_LABEL[state.selected] + (mods.length ? ' · Modified ' + mods.length + ' layer(s) (' + mods.join(', ') + ')' : ' · No layers modified yet')
-  );
+  ) + modeNote;
 }
 
 function resizeForPreset() {
@@ -1287,6 +1468,7 @@ function renderHelp() {
       `<li>Clothing textures live in their own outfit folder: <code>${outfitFolder}</code>. Load the 9 Body / Head / Hair textures from the character folder first, then click “Import outfit” and pick <code>OT_LabCoat_south.png / _east.png / _north.png</code> from the outfit folder (or “Load folder” on that folder while the preset has an Outfit layer).</li>` +
       `<li>“Import outfit” imports clothing into the <b>Outfit</b> layer: any file name works; include 正面/侧面/背面 (or south/east/north) to pick the view, and a single file goes to the current view. Images not ${BASE}×${BASE} are fitted proportionally and centered on the ${BASE} canvas. Move / scale the whole image exactly like other layers; other layers stay untouched.</li>` +
       `<li>In “Compose view”, drag any layer = <b>translate the whole image</b>; drag the orange corner handle or use the scale slider = <b>uniformly scale the whole image</b>. No local warping.</li>` +
+      `<li><b>Worn preview</b>: switch the top tab to “Worn preview” (read-only) or watch the “Character worn preview” card on the right. It composites Body → Outfit → Head → Hair in in-game order using the current position / scale of each layer and auto-fits the character; use “Show outfit layer” to compare with / without clothing. Edits made in “Compose view” update it live (also only-outfit import previews directly).</li>` +
       `<li>“Export JSON” saves the parameters; import that JSON on any computer to resume editing.</li>` +
       `<li>Write back: ① “Export bundle ZIP” and extract over the textures (all browsers); ② in Chromium, “Save directly to texture folder” (auto-backup before writing); ③ or pair the JSON with <code>tools/apply_adjustments.py</code> (Windows / macOS / Linux, premultiplied LANCZOS, most consistent).</li>`;
   } else {
@@ -1295,6 +1477,7 @@ function renderHelp() {
       `<li>衣服贴图在独立衣物目录：<code>${outfitFolder}</code>。先加载角色目录的 9 张 Body / Head / Hair，再点「导入衣服」选择该目录的 <code>OT_LabCoat_south.png / _east.png / _north.png</code>（或在预设含 Outfit 层时直接「加载文件夹」该目录）。</li>` +
       `<li>点「导入衣服」可把衣服贴图导入 <b>衣服 Outfit</b> 图层：文件名可任意，含 正面/侧面/背面（或 south/east/north）自动分视角，单张默认当前视角；非 ${BASE} 图片会整图等比居中放入 ${BASE} 画布。导入后同样整图拖动 / 等比缩放，不影响其它图层。</li>` +
       `<li>在「游戏合成」画面里拖动任意图层＝<b>整张图片整体平移</b>；拖动橙色小方块或使用缩放滑杆＝<b>整张图片等比缩放</b>，不做局部变形。</li>` +
+      `<li><b>人物着装预览</b>：顶部切到「人物着装预览」是只读大图，右侧「人物着装预览」卡片随时可见。按游戏内顺序 Body → Outfit → Head → Hair 实时合成，自动聚焦人物；用「显示衣服（Outfit）」勾选框对比穿 / 不穿外套。在「游戏合成」里拖动 / 缩放后预览立即更新（只导入衣服时也能直接预览衣服本体）。</li>` +
       `<li>「导出 JSON」可保存参数，并在任何电脑上通过「导入 JSON」恢复后继续调整。</li>` +
       `<li>写回贴图：①「导出修改包 ZIP」解压覆盖（所有浏览器）；② Chromium 内核可「直接保存到贴图文件夹」（写入前自动备份）；③ 也可用 JSON 配合 <code>tools/apply_adjustments.py</code>（Windows / macOS / Linux，预乘 LANCZOS 结果最稳定）。</li>`;
   }
@@ -1314,6 +1497,7 @@ function applyNewPreset(raw) {
   state.images = {}; state.xf = {}; state.history = []; state.future = [];
   state.onlySelected = false; state.showBases = true; state.showBounds = false;
   $('chkOnly').checked = false; $('chkBases').checked = true; $('chkBounds').checked = false;
+  if ($('chkWornOutfit')) $('chkWornOutfit').checked = true;
   updatePresetUI();
   renderAll();
   return true;
@@ -1322,8 +1506,10 @@ function applyNewPreset(raw) {
 function renderAll() {
   drawMain();
   drawRawPreview();
+  drawWornPreview();
   renderTabs();
   syncControls();
+  syncWornUI();
   renderStatus();
 }
 
@@ -1390,6 +1576,7 @@ function eventPoint(e) {
 
 canvas.addEventListener('pointerdown', e => {
   if (e.button !== 0 && e.pointerType === 'mouse') return;
+  if (state.mode === 'worn') return;   // 着装预览为只读画面
   if (!getItem()) return;
   const p = eventPoint(e);
   let kind = null;
@@ -1487,6 +1674,7 @@ window.addEventListener('keydown', e => {
     if (k === 'y') { e.preventDefault(); redo(); return; }
   }
   if (!getItem()) return;
+  if (state.mode === 'worn') return;   // 着装预览不响应方向键编辑
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault();
     const step = e.shiftKey ? 4 : 1; // raw px
@@ -1553,6 +1741,7 @@ $('btnResetAll').onclick = () => {
 };
 
 $('chkOnly').onchange = e => { state.onlySelected = e.target.checked; renderAll(); };
+$('chkWornOutfit').onchange = () => renderAll();
 $('chkBases').onchange = e => { state.showBases = e.target.checked; renderAll(); };
 $('chkBounds').onchange = e => { state.showBounds = e.target.checked; renderAll(); };
 $('modeSeg').addEventListener('click', e => {
