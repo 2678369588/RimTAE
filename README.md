@@ -10,7 +10,7 @@
 
 - **打开即用**：`index.html` 单文件，原生 HTML/CSS/JS，无 CDN、无外部字体、无构建步骤、无后端；双击 `file://` 就能用，也能直接放 GitHub Pages。
 - **中英双语界面**：右上角 `Language: ZH / EN` 切换整页语言（按钮、面板、页签、画布参考线文字、状态栏、提示与确认框全部翻译），默认中文，选择保存在浏览器 `localStorage`，任何电脑打开都可用。
-- **项目预设**：内置 RimWorld mod《超限科技：百倍核心》的 `OT_OverlimitResearcher` 预设（512×512，正面/侧面/背面 × 躯干/衣服/头面部/头发，共 12 张贴图，其中衣服 `Outfit` 可缺省；含双语标签）；支持自定义画布、视角、图层、合成偏移、文件名规则及 `titleEn / subtitleEn / labelEn` 英文文案，可导入 / 导出 / 恢复内置预设。
+- **项目预设**：内置 RimWorld mod《超限科技：百倍核心》的 `OT_OverlimitResearcher` 预设（512×512，正面/侧面/背面 × 躯干/头面部/头发 共 9 张角色贴图 + 可选的衣服 `Outfit` 层；自 R128 起实验服是独立衣物，放在 `Textures/Things/OT/Apparel/OT_LabCoat` 的 3 张 `OT_LabCoat_{south,east,north}.png`，用「导入衣服」载入；含双语标签）；支持自定义画布、视角、图层、合成偏移、文件名规则及 `titleEn / subtitleEn / labelEn` 英文文案，可导入 / 导出 / 恢复内置预设。
 - **多种加载方式**：「加载文件夹」（自动过滤 `backup_*`、`.git`、`__MACOSX`、AppleDouble 等重复或垃圾文件）；手动多选贴图；「**导入衣服**」把衣服贴图导入 `Outfit` 图层（任意文件名、自动识别正面/侧面/背面视角、任意尺寸按原比例居中放入 512 画布，只替换衣服层、不影响其它图层已调好的位置）；导入之前导出的调整 JSON 继续编辑。支持 PNG / WebP / JPEG，输出统一为 PNG。
 - **只动整张图**：在画布上拖动图层 = 整图平移；拖右下角小方块或滑杆 = 整图等比缩放（50%–150%）；也可输入「整图中心 X/Y」偏移（逻辑 px）；方向键微调、Shift+方向键加速、撤销 / 重做、单层重置。
 - **所见即所得**：正面 / 侧面 / 背面切换，「游戏合成」与「单层 512 纹理」两种视图，可选「仅显示选中层」「参考线」「选中层 512 边界」；参考线包含发顶 / 头顶 / 下巴 / 腿部的水平基线与头中线 / 发中线的竖直基线，方便核对比例与贴合；右侧 512×512 实时预览就是会导出的贴图内容。支持带透明边的贴图，画布用深色棋盘格显示。
@@ -32,7 +32,7 @@
    - Chrome / Edge：点「**直接保存到贴图文件夹…**」，选择贴图目录即可写回（自动备份）；或
    - 点「**导出 JSON**」，用下面的离线脚本或另一台电脑上的编辑器复现。
 
-> 也可以点「加载贴图」手动多选全部 12 张图；或点「导入 JSON」恢复上次调整参数。换衣服 / 调整衣服位置时，点「**导入衣服**」选择衣服贴图即可，导入后和头发、头面部一样整图拖动、等比缩放。
+> 角色目录只放 9 张 Body / Head / Hair 贴图（也可手动多选）；或点「导入 JSON」恢复上次调整参数。调整外套时先加载角色目录，再点「**导入衣服**」选择独立衣物目录 `Mods/OverlimitTechnology/Textures/Things/OT/Apparel/OT_LabCoat` 里的 `OT_LabCoat_south.png / _east.png / _north.png`，导入后和头发、头面部一样整图拖动、等比缩放；导出时保持 `OT_LabCoat_*.png` 原文件名，可直接写回该衣物目录。
 
 ### 方式 B：发布到 GitHub Pages
 
@@ -206,7 +206,7 @@ Windows 上若 `python` 不可用，可改用 `py`；macOS / Linux 上一般用 
 
 ```text
 RimTAE/
-├── index.html                          # 单文件编辑器（v1.2.0，离线可用，中英双语）
+├── index.html                          # 单文件编辑器（v1.2.1，离线可用，中英双语）
 ├── presets/
 │   └── ot-overlimit-researcher.json    # 内置 OT_OverlimitResearcher 预设文件（含双语标签）
 ├── tools/
@@ -255,7 +255,7 @@ python -m unittest discover -s tools -v
 - **Run it**: double-click `index.html` (works from `file://`), or publish the repository on GitHub Pages (Settings → Pages → Deploy from branch → `main` / root). No build, no server, no CDN, no fonts fetched.
 - **Bilingual UI**: use the `Language: ZH / EN` switch at the top-right of the header to switch the entire interface between Chinese and English (buttons, panels, view / layer tabs, canvas guide labels, status line, toasts and confirm dialogs). Chinese is the default; the choice is stored in `localStorage` on that computer.
 - **Use it**: load a texture folder (nested `backup_*`, `.git`, `__MACOSX` and AppleDouble files are ignored) or select files manually; drag a layer to move the whole image, drag the corner handle / slider to scale it uniformly, type center offsets in logical pixels, nudge with arrow keys, undo / redo. Switch front / side / back views and compare compose vs raw texture. Export an adjustment JSON (re-importable on any machine), PNG(s), or a **bundle ZIP** (changed PNGs + JSON + README) in any modern browser.
-- **Outfit layer & “Import outfit”**: the built-in preset includes a 4th `Outfit` layer (12 textures total; Outfit optional) drawn between Body and Head. The **Import outfit** button loads clothing textures with practically any file name: `正面 / 侧面 / 背面` (or `south / east / north`, `front / side / back`) in the name selects the view; a single file goes to the current view. Non-512×512 clothing images are scaled proportionally (contain) and centered on the 512 canvas without distortion or cropping (recorded as `"normalizeToCanvas": true` + `sourceSize` in the JSON; the CLI applies the same normalization). Importing replaces only the Outfit layer and keeps other layers and their adjustments untouched; the imported outfit can then be moved / scaled as a whole image like any other layer.
+- **Outfit layer & “Import outfit”**: the built-in preset includes a 4th `Outfit` layer (9 character textures Body / Head / Hair + optional 3 outfit textures) drawn between Body and Head. Since R128 the lab coat is separate apparel in `Textures/Things/OT/Apparel/OT_LabCoat` (`OT_LabCoat_{south,east,north}.png`); load the character folder first, then use “Import outfit” to load the coat (export keeps the `OT_LabCoat_*.png` names so it writes straight back to that folder). The **Import outfit** button loads clothing textures with practically any file name: `正面 / 侧面 / 背面` (or `south / east / north`, `front / side / back`) in the name selects the view; a single file goes to the current view. Non-512×512 clothing images are scaled proportionally (contain) and centered on the 512 canvas without distortion or cropping (recorded as `"normalizeToCanvas": true` + `sourceSize` in the JSON; the CLI applies the same normalization). Importing replaces only the Outfit layer and keeps other layers and their adjustments untouched; the imported outfit can then be moved / scaled as a whole image like any other layer.
 - **Write back**:
   - Chromium desktop: **Save directly to texture folder…** backs up originals into `backup_YYYYMMDD_HHMMSS[_n]/` and overwrites changed PNGs atomically; other browsers automatically fall back to downloading the bundle ZIP.
   - Any OS: **`tools/apply_adjustments.py`** (Python 3.8+, Pillow):

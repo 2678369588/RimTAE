@@ -3,6 +3,15 @@
 All notable changes to RimTAE (RimworldTextureAlignEditor) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.1] - 2026-12-22
+
+Synced with Overlimit Technology R128: the lab coat is no longer baked into the character textures — it is a separate equippable outer garment. No change to the editor's transform model (whole-image uniform scale + translation only).
+
+### Changed
+- Built-in `OT_OverlimitResearcher` preset: character folder `Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher` now holds **9** textures (`Body / Head / Hair × south / east / north`); the `Outfit` layer stays as an optional 4th layer for the coat `Mods/OverlimitTechnology/Textures/Things/OT/Apparel/OT_LabCoat/OT_LabCoat_{south,east,north}.png`, loaded via **Import outfit** (or **Load folder** on the outfit folder). Exported PNGs keep the source file name (`OT_LabCoat_south.png` etc.) and can be written straight back to the outfit folder.
+- Preset schema: new optional `outfitFolder` string (shown in the help panel next to `recommendedFolder`); `presets/ot-overlimit-researcher.json` and `DEFAULT_PRESET` set it to `Mods/OverlimitTechnology/Textures/Things/OT/Apparel/OT_LabCoat`.
+- README (Chinese + English), `docs/USAGE.md` updated for the 9 + 3 layout; version bumped to 1.2.1 (`APP_VERSION`, `apply_adjustments.py`).
+
 ## [1.2.0] - 2026-12-22
 
 Added the **Outfit** layer and arbitrary clothing-image import so imported outfits can be moved / scaled like any other layer. Version shown as 1.2.0.

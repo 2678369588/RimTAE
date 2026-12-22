@@ -14,9 +14,9 @@
 
 ## 1. 典型工作流
 
-以 RimWorld 角色 `OT_OverlimitResearcher` 为例（目录 `Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher`，12 张 512×512 贴图：`Body / Outfit / Head / Hair × south / east / north`；其中衣服 `Outfit` 可缺省）：
+以 RimWorld 角色 `OT_OverlimitResearcher` 为例（角色目录 `Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher` 有 9 张 512×512 贴图：`Body / Head / Hair × south / east / north`；自 R128 起实验服改为独立外套装备，衣物贴图在 `Mods/OverlimitTechnology/Textures/Things/OT/Apparel/OT_LabCoat`，3 张 `OT_LabCoat_{south,east,north}.png` 可通过「导入衣服」载入 `Outfit` 层）：
 
-1. 打开 `index.html`，点「加载文件夹」选择该目录；或点「加载贴图」手动多选全部 12 张图。
+1. 打开 `index.html`，点「加载文件夹」选择角色目录加载 9 张角色贴图（或点「加载贴图」手动多选）；需要连同外套一起预览时，再点「导入衣服」选择 `OT_LabCoat` 目录的 3 张外套贴图。
 2. 顶部切到「正面」，底部切到「头发」或「衣服」；点「仅显示选中层」可以单独看这一层是否放对。
 3. 调整只看整张图的变化：
    - 在画布上按住图层拖动 → 整张 512 图平移；
@@ -34,7 +34,7 @@
 ### 1.1 导入 / 调整衣服（Outfit 图层）
 
 - 衣服图层 `Outfit` 位于 `Body` 与 `Head` 之间（与游戏内层级一致：躯干 → 衣服 → 头面部 → 头发），合成偏移与 `Body` 相同（三视角均为 `[56, 120]`）。
-- 衣服贴图叫 `Outfit_south.png`、`OT_OverlimitResearcher_Outfit_south.png` 这类名字时，「加载文件夹 / 加载贴图」会像其它图层一样自动识别。
+- 衣服贴图在独立衣物目录（内置预设为 `Mods/OverlimitTechnology/Textures/Things/OT/Apparel/OT_LabCoat`）时，最稳妥的是点「**导入衣服**」选择 `OT_LabCoat_south.png / _east.png / _north.png`。叫 `Outfit_south.png`、`OT_OverlimitResearcher_Outfit_south.png` 或含 `coat / apparel / 实验服 / 外套` 等关键词的文件名也会被「加载文件夹 / 加载贴图」识别为衣服层；导出时沿用源文件名（如 `OT_LabCoat_south.png`），可直接写回衣物目录。
 - 其它任意文件名的衣服图：点顶部「**导入衣服**」多选文件。
   - 文件名含 `正面 / 侧面 / 背面`（或 `south / east / north`、`front / side / back`）→ 自动分到对应视角；
   - 只选一张且文件名不含视角 → 放入当前视角；
@@ -50,7 +50,7 @@
 - 默认中文（ZH）；点击 **EN** 后，按钮、标题、模式页签、视角 / 图层页签、选中层调整、导出与预设面板、使用说明、画布参考线标签、状态栏、错误提示 / 确认框 / 通知等**整个界面**都会切换为英文；点 **ZH** 切回中文。
 - 当前选择保存在浏览器的 `localStorage`（键 `rimtae.lang`，值为 `zh` / `en`），下次打开自动沿用；不联网、不上传。
 - 内置 OT 预设自带双语标题、副标题、视角与图层标签。自定义预设可选填写 `titleEn / subtitleEn / labelEn`；不填时英文界面回退显示中文字段。
-- 导出 JSON 时的 `tool` 字段为 `RimTAE (RimworldTextureAlignEditor)`，`appVersion` 为 `1.2.0`；这些只是说明性字段，旧版 JSON 仍可直接导入。
+- 导出 JSON 时的 `tool` 字段为 `RimTAE (RimworldTextureAlignEditor)`，`appVersion` 为 `1.2.1`；这些只是说明性字段，旧版 JSON 仍可直接导入。
 
 ## 2. 调整 JSON 格式
 
@@ -60,7 +60,7 @@
 {
   "tool": "RimTAE (RimworldTextureAlignEditor)",
   "version": 1,
-  "appVersion": "1.2.0",
+  "appVersion": "1.2.1",
   "presetId": "ot-overlimit-researcher",
   "presetName": "OT_OverlimitResearcher",
   "preset": { "id": "ot-overlimit-researcher", "name": "OT_OverlimitResearcher" },
@@ -182,14 +182,14 @@
 
 > 预设只保存在当前页面内存中，刷新页面会回到内置 OT 预设；请务必导出保存为文件。
 
-### 内置预设的图层与贴图（12 张）
+### 内置预设的图层与贴图（9 张角色 + 3 张可选外套）
 
-OT 预设导出文件名示例：`OT_OverlimitResearcher_<图层>_<视角>.png`（共 4 图层 × 3 视角 = 12 张，`Outfit` 可缺省）：
+角色目录 9 张：`OT_OverlimitResearcher_<Body|Head|Hair>_<south|east|north>.png`；外套 3 张（独立衣物目录）：`OT_LabCoat_<south|east|north>.png`（由「导入衣服」载入 `Outfit` 层，导出文件名与源文件同名）：
 
 | 图层 id | 标签 | 绘制顺序 | 说明 |
 | --- | --- | --- | --- |
 | `Body` | 躯干 | 最底 | 身体底图，合成偏移三视角均为 `[56, 120]` |
-| `Outfit` | 衣服 | Body 之上、Head 之下 | 默认实验服，合成偏移与 Body 相同；可由「导入衣服」替换 |
+| `Outfit` | 衣服 | Body 之上、Head 之下 | 可选层；R128 起对应独立外套「超限实验服」`OT_LabCoat_{south,east,north}.png`（`Apparel/OT_LabCoat` 目录），合成偏移与 Body 相同；用「导入衣服」载入 / 替换 |
 | `Head` | 头面部 | Outfit 之上 | east 偏移 `[104, -56]`，south / north `[56, -56]` |
 | `Hair` | 头发 | 最顶 | 偏移同 Head |
 
@@ -239,7 +239,7 @@ python tools/apply_adjustments.py texture_adjust_20261221_134000.json --textures
 ```json
 {
   "tool": "RimTAE apply_adjustments.py",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "appliedAt": "2026-12-21T13:45:00",
   "jsonPath": "/path/to/adjust.json",
   "texturesDir": "/path/to/textures",
@@ -288,7 +288,7 @@ python tools/apply_adjustments.py texture_adjust_20261221_134000.json --textures
 - 看提示条「已加载 x/y 张；忽略未识别 n 个」；确认文件名里 `图层id_视角id` 前是开头或非字母数字字符（如 `_`、`-`、空格），扩展名是 `.png/.webp/.jpg/.jpeg`。
 - 一个目录里有多份同名图层时，只加载路径最浅的一份；`backup_*`、`.git`、`__MACOSX`、`._*` 会被静默忽略。
 - 文件尺寸与预设 `canvas` 不一致时会被跳过，并在提示条显示跳过数量；只有衣服图层 `Outfit` 例外：可通过「导入衣服」读入任意尺寸图片并整图等比居中放入画布（不会变形或裁切）。
-- 衣服贴图未出现：确认已加载 `Outfit` 图层（内置预设 12 张全部加载），或点「导入衣服」手动选择；多张衣服图无法分辨视角时，把文件名加上 `正面 / 侧面 / 背面`（或 `south / east / north`）再导入。
+- 衣服贴图未出现：内置预设的角色目录只有 9 张 Body / Head / Hair；点「导入衣服」手动选择 `Mods/OverlimitTechnology/Textures/Things/OT/Apparel/OT_LabCoat` 里的 `OT_LabCoat_{south,east,north}.png`；多张衣服图无法分辨视角时，把文件名加上 `正面 / 侧面 / 背面`（或 `south / east / north`）再导入。
 
 **「直接保存到贴图文件夹」不可用**
 

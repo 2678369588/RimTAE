@@ -271,7 +271,7 @@
    ============================================================ */
 const APP_NAME = 'RimTAE';
 const APP_FULL_NAME = 'RimworldTextureAlignEditor';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 const EDITOR_VERSION = 1;
 const DPR = 2;
 
@@ -287,7 +287,7 @@ function readStoredLang() {
 let LANG = readStoredLang();
 function tr(zh, en) { return LANG === 'en' ? en : zh; }
 
-// 默认内置预设：修改版《超限科技：百倍核心》的 OT_OverlimitResearcher（躯干 / 衣服 / 头面部 / 头发 × 3 视角，共 12 张 512×512 贴图；衣服 Outfit 可缺省）
+// 默认内置预设：修改版《超限科技：百倍核心》的 OT_OverlimitResearcher（角色目录 9 张 512×512：Body / Head / Hair × 3 视角；Outfit 为可选的独立衣物层，R128 起实验服在 Apparel/OT_LabCoat 目录，可用「导入衣服」载入 OT_LabCoat_{south,east,north}.png）
 const DEFAULT_PRESET = {
   id: 'ot-overlimit-researcher',
   name: 'OT_OverlimitResearcher',
@@ -315,7 +315,8 @@ const DEFAULT_PRESET = {
     east:  { Body: [56, 120], Outfit: [56, 120], Head: [104, -56], Hair: [104, -56] }
   },
   roles: { body: 'Body', outfit: 'Outfit', head: 'Head', hair: 'Hair' },
-  recommendedFolder: 'Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher'
+  recommendedFolder: 'Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher',
+  outfitFolder: 'Mods/OverlimitTechnology/Textures/Things/OT/Apparel/OT_LabCoat'
 };
 
 /* ============================================================
@@ -404,7 +405,8 @@ function normalizePreset(raw) {
     layers,
     offsets,
     roles,
-    recommendedFolder: String(raw.recommendedFolder == null ? '' : raw.recommendedFolder).trim()
+    recommendedFolder: String(raw.recommendedFolder == null ? '' : raw.recommendedFolder).trim(),
+    outfitFolder: String(raw.outfitFolder == null ? '' : raw.outfitFolder).trim()
   };
 }
 
@@ -1278,9 +1280,11 @@ function renderHelp() {
   const list = document.getElementById('helpList');
   if (!list) return;
   const folder = escHtml(preset.recommendedFolder || 'OT_OverlimitResearcher');
+  const outfitFolder = escHtml(preset.outfitFolder || preset.recommendedFolder || 'OT_LabCoat');
   if (LANG === 'en') {
     list.innerHTML =
       `<li>Click “Load folder” to choose the texture directory, or “Load files” to multi-select. OT preset folder: <code id="helpFolderPath">${folder}</code>.</li>` +
+      `<li>Clothing textures live in their own outfit folder: <code>${outfitFolder}</code>. Load the 9 Body / Head / Hair textures from the character folder first, then click “Import outfit” and pick <code>OT_LabCoat_south.png / _east.png / _north.png</code> from the outfit folder (or “Load folder” on that folder while the preset has an Outfit layer).</li>` +
       `<li>“Import outfit” imports clothing into the <b>Outfit</b> layer: any file name works; include 正面/侧面/背面 (or south/east/north) to pick the view, and a single file goes to the current view. Images not ${BASE}×${BASE} are fitted proportionally and centered on the ${BASE} canvas. Move / scale the whole image exactly like other layers; other layers stay untouched.</li>` +
       `<li>In “Compose view”, drag any layer = <b>translate the whole image</b>; drag the orange corner handle or use the scale slider = <b>uniformly scale the whole image</b>. No local warping.</li>` +
       `<li>“Export JSON” saves the parameters; import that JSON on any computer to resume editing.</li>` +
@@ -1288,6 +1292,7 @@ function renderHelp() {
   } else {
     list.innerHTML =
       `<li>点「加载文件夹」选择贴图目录，或点「加载贴图」多选。OT 预设目录：<code id="helpFolderPath">${folder}</code>。</li>` +
+      `<li>衣服贴图在独立衣物目录：<code>${outfitFolder}</code>。先加载角色目录的 9 张 Body / Head / Hair，再点「导入衣服」选择该目录的 <code>OT_LabCoat_south.png / _east.png / _north.png</code>（或在预设含 Outfit 层时直接「加载文件夹」该目录）。</li>` +
       `<li>点「导入衣服」可把衣服贴图导入 <b>衣服 Outfit</b> 图层：文件名可任意，含 正面/侧面/背面（或 south/east/north）自动分视角，单张默认当前视角；非 ${BASE} 图片会整图等比居中放入 ${BASE} 画布。导入后同样整图拖动 / 等比缩放，不影响其它图层。</li>` +
       `<li>在「游戏合成」画面里拖动任意图层＝<b>整张图片整体平移</b>；拖动橙色小方块或使用缩放滑杆＝<b>整张图片等比缩放</b>，不做局部变形。</li>` +
       `<li>「导出 JSON」可保存参数，并在任何电脑上通过「导入 JSON」恢复后继续调整。</li>` +

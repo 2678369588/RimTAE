@@ -30,5 +30,6 @@
     "north": { "Body": [56, 120], "Outfit": [56, 120], "Head": [56, -56], "Hair": [56, -56] }
   },
   "roles": { "body": "Body", "outfit": "Outfit", "head": "Head", "hair": "Hair" },
-  "recommendedFolder": "Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher"
+  "recommendedFolder": "Mods/OverlimitTechnology/Textures/Things/OT/Characters/OT_OverlimitResearcher",
+  "outfitFolder": "Mods/OverlimitTechnology/Textures/Things/OT/Apparel/OT_LabCoat"
 }
