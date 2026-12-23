@@ -3,6 +3,26 @@
 All notable changes to RimTAE (RimworldTextureAlignEditor) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.0] - 2026-12-23
+
+Added an **Outfit opacity** control so clothing can be made semi-transparent without changing the whole-image transform model.
+
+### Added
+
+- **服饰透明度（Outfit）/ Outfit opacity** slider (`#opacityControl` / `#opacityRange`): shown in Selected layer adjustments only when the `Outfit` layer is selected in Compose view; range 0–100% in 1% steps, independent per view, with live percentage readout. Disabled while not loaded and in read-only Worn preview mode.
+- Opacity is part of the per-layer transform record (`state.xf`): `getXf()` defaults to `opacity: 1`, old records are upgraded on read, undo / redo, "Reset layer" and "Reset all" include opacity, and an opacity-only change counts as modified (exports / ZIP enabled, modified dot shown).
+- Rendering applies the same opacity everywhere: Compose main canvas, read-only Worn preview, right-side worn preview card, single-layer 512 preview, raw layer view and `renderLayerCanvas()` — so exported PNG and ZIP PNG have the transparency baked into the alpha channel. The geometry / hit-test bbox stays stable while fading.
+- Exported / imported JSON records `opacity` (0–1, four decimals) on every entry; import validates 0–1 finite numbers (rejects booleans / out-of-range / non-numeric), defaults missing `opacity` to 1 (backward compatible with older JSON), and accepts opacity-only entries as changed.
+- `tools/apply_adjustments.py` 1.4.0: reads optional `opacity`, validates 0..1, multiplies the resulting layer alpha after the transform (0 = fully transparent), treats opacity-only entries as non-no-op, prints `opacity` in logs and records it in `apply_report.json`.
+- Python unit tests expanded from 14 to 18: opacity scales alpha without geometry change, opacity 0 outputs fully transparent PNG, opacity combines with resize / translate, invalid opacity values are rejected; legacy JSON without opacity stays opaque.
+- Browser CDP test (real 9 character + 3 labcoat textures, 52 checks): slider visibility / disabled states, per-view values, compose / worn / raw previews changing, `renderLayerCanvas` and exported PNG / ZIP alpha = 40% (102/255), JSON `opacity: 0.4`, undo / redo / reset, JSON import 0.5, legacy JSON default 1, invalid 1.5 rejected, worn-mode disabled + hint, EN/ZH labels, no console errors.
+- Docs: README (Chinese + English), `docs/USAGE.md` (Outfit opacity workflow, JSON field / model step, CLI note, report example) and screenshots updated.
+
+### Changed
+
+- `APP_VERSION` and `tools/apply_adjustments.py` bumped to `1.4.0`.
+- JSON schema stays `version: 1` (additive optional field); `opacity: 1` keeps CLI output byte-identical to 1.3.0.
+
 ## [1.3.0] - 2026-12-22
 
 Added a dedicated **character worn preview** so an imported outfit can be previewed worn on the character in in-game order, while keeping the transform model unchanged (whole-image uniform scale + translation only).

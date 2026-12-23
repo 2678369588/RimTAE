@@ -163,6 +163,80 @@ class ApplyAdjustmentsTests(unittest.TestCase):
         code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
         self.assertEqual(code, 0, err)
         self.assertTrue((out_dir / "Hair_south.png").is_file())
+        with Image.open(out_dir / "Hair_south.png") as im:
+            legacy_alpha = im.convert("RGBA").getchannel("A").getextrema()
+        self.assertGreaterEqual(legacy_alpha[1], 200, "legacy JSON without opacity stays opaque")
+
+    def test_opacity_scales_alpha_even_without_geometry_change(self):
+        make_texture(self.tex / "Outfit_south.png", 64)
+        data = self.base_json()
+        data["views"]["south"]["Outfit"] = {
+            "file": "Outfit_south.png", "loadedName": "Outfit_south.png",
+            "changed": True, "size": 64, "tx": 0, "ty": 0, "opacity": 0.5,
+        }
+        j = self.write_json(data)
+        out_dir = self.tmp / "opacity_out"
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+        self.assertEqual(code, 0, err)
+        out_path = out_dir / "Outfit_south.png"
+        self.assertTrue(out_path.is_file())
+        with Image.open(out_path) as im:
+            rgba = im.convert("RGBA")
+            self.assertEqual(rgba.getchannel("A").getextrema(), (0, 128))
+            self.assertEqual(rgba.getpixel((8, 8)), (220, 40, 30, 128))
+        report = json.loads((out_dir / "apply_report.json").read_text(encoding="utf-8"))
+        outfit = [r for r in report["results"] if r["layer"] == "Outfit"][0]
+        self.assertEqual((outfit["size"], outfit["tx"], outfit["ty"], outfit["opacity"]), (64, 0, 0, 0.5))
+
+    def test_opacity_zero_outputs_fully_transparent_png(self):
+        make_texture(self.tex / "Outfit_south.png", 64)
+        data = self.base_json()
+        data["views"]["south"]["Outfit"] = {
+            "file": "Outfit_south.png", "loadedName": "Outfit_south.png",
+            "changed": True, "size": 64, "tx": 0, "ty": 0, "opacity": 0,
+        }
+        j = self.write_json(data)
+        out_dir = self.tmp / "opacity_zero_out"
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+        self.assertEqual(code, 0, err)
+        with Image.open(out_dir / "Outfit_south.png") as im:
+            self.assertEqual(im.convert("RGBA").getchannel("A").getextrema(), (0, 0))
+
+    def test_opacity_combines_with_resize_and_translate(self):
+        make_texture(self.tex / "Outfit_south.png", 64)
+        data = self.base_json()
+        data["views"]["south"]["Outfit"] = {
+            "file": "Outfit_south.png", "loadedName": "Outfit_south.png",
+            "changed": True, "size": 32, "tx": 10, "ty": 12, "opacity": 0.25,
+        }
+        j = self.write_json(data)
+        out_dir = self.tmp / "opacity_geom_out"
+        code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+        self.assertEqual(code, 0, err)
+        with Image.open(out_dir / "Outfit_south.png") as im:
+            rgba = im.convert("RGBA")
+            opacity_alpha = rgba.getchannel("A").getextrema()
+        opaque = mod.apply_transform(self.tex / "Outfit_south.png", 64, 32, 10, 12, opacity=1.0)
+        opaque_max = opaque.getchannel("A").getextrema()[1]
+        self.assertEqual(opacity_alpha, (0, int(round(opaque_max * 0.25))))
+        report = json.loads((out_dir / "apply_report.json").read_text(encoding="utf-8"))
+        outfit = [r for r in report["results"] if r["layer"] == "Outfit"][0]
+        self.assertEqual((outfit["size"], outfit["tx"], outfit["ty"], outfit["opacity"]), (32, 10, 12, 0.25))
+
+    def test_rejects_invalid_opacity(self):
+        make_texture(self.tex / "Outfit_south.png", 64)
+        for bad in (1.5, -0.1, "half", True):
+            data = self.base_json()
+            data["views"]["south"]["Outfit"] = {
+                "file": "Outfit_south.png", "loadedName": "Outfit_south.png",
+                "changed": True, "size": 64, "tx": 0, "ty": 0, "opacity": bad,
+            }
+            j = self.write_json(data, name="bad_opacity.json")
+            out_dir = self.tmp / ("bad_opacity_" + str(abs(hash(repr(bad)))))
+            code, out, err = run_main([j, "--textures", str(self.tex), "--out", str(out_dir)])
+            self.assertNotEqual(code, 0)
+            self.assertIn("opacity", err)
+            self.assertFalse(out_dir.exists() and any(out_dir.iterdir()))
 
     def test_jpeg_source_outputs_png_with_same_base_name(self):
         # Loaded file is a .jpg; output must become Hair_south.png in PNG format.

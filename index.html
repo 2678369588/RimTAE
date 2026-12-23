@@ -224,6 +224,10 @@
             <input id="dyInput" type="number" step="0.25" value="0">
           </div>
         </div>
+        <div class="control" id="opacityControl" style="display:none">
+          <label><span data-en="Outfit opacity">服饰透明度（Outfit）</span><span id="opacityVal">100%</span></label>
+          <input id="opacityRange" type="range" min="0" max="100" step="1" value="100">
+        </div>
         <div class="readout" id="bboxReadout">—</div>
         <div class="mini-btns">
           <button id="btnResetLayer" class="btn small" data-en="Reset layer">重置本层</button>
@@ -282,7 +286,7 @@
    ============================================================ */
 const APP_NAME = 'RimTAE';
 const APP_FULL_NAME = 'RimworldTextureAlignEditor';
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const EDITOR_VERSION = 1;
 const DPR = 2;
 
@@ -487,12 +491,19 @@ function keyOf(layer = state.selected, view = state.view) { return layer + '_' +
 function getItem(layer = state.selected, view = state.view) { return state.images[keyOf(layer, view)]; }
 function getXf(layer = state.selected, view = state.view) {
   const k = keyOf(layer, view);
-  if (!state.xf[k]) state.xf[k] = { size: BASE, tx: 0, ty: 0 };
+  if (!state.xf[k]) state.xf[k] = { size: BASE, tx: 0, ty: 0, opacity: 1 };
+  else if (state.xf[k].opacity == null) state.xf[k].opacity = 1;
   return state.xf[k];
+}
+// 透明度只对服饰（Outfit）层提供界面滑杆，但数据 / 导出 / Python 写回支持任意图层（0..1，1 = 完全显示）
+function opacityOf(layer = state.selected, view = state.view) {
+  const xf = state.xf[keyOf(layer, view)];
+  const raw = xf && xf.opacity != null ? Number(xf.opacity) : 1;
+  return Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 1;
 }
 function isChanged(layer, view = state.view) {
   const xf = state.xf[keyOf(layer, view)];
-  return !!xf && (xf.size !== BASE || xf.tx !== 0 || xf.ty !== 0);
+  return !!xf && (xf.size !== BASE || xf.tx !== 0 || xf.ty !== 0 || opacityOf(layer, view) !== 1);
 }
 function changedCount() {
   let n = 0;
@@ -706,7 +717,7 @@ async function handleFiles(fileList) {
       const meta = analyzeImage(img);
       const k = keyOf(layer, view);
       state.images[k] = { img, name: file.name, bbox: meta.bbox, alpha: meta.alpha, normalizedFrom };
-      state.xf[k] = { size: BASE, tx: 0, ty: 0 };
+      state.xf[k] = { size: BASE, tx: 0, ty: 0, opacity: 1 };
       loaded++;
     } catch (err) {
       console.error(err);
@@ -787,8 +798,8 @@ async function handleOutfitFiles(fileList) {
   const willReplaceChanged = mapped.some(m => getItem(m.layer, m.view) && isChanged(m.layer, m.view));
   if (willReplaceChanged) {
     if (!window.confirm(tr(
-      '导入会替换已加载的衣服图层并重置它的位置 / 缩放调整（其它图层不受影响），确定继续吗？',
-      'Importing will replace the loaded Outfit layer(s) and reset their position / scale adjustments (other layers are untouched). Continue?'
+      '导入会替换已加载的衣服图层并重置它的位置 / 缩放 / 透明度调整（其它图层不受影响），确定继续吗？',
+      'Importing will replace the loaded Outfit layer(s) and reset their position / scale / opacity adjustments (other layers are untouched). Continue?'
     ))) return;
   }
 
@@ -815,7 +826,7 @@ async function handleOutfitFiles(fileList) {
   for (const u of updates) {
     const k = keyOf(u.m.layer, u.m.view);
     state.images[k] = { img: u.img, name: u.m.file.name, bbox: u.meta.bbox, alpha: u.meta.alpha, normalizedFrom: u.normalizedFrom };
-    state.xf[k] = { size: BASE, tx: 0, ty: 0 };
+    state.xf[k] = { size: BASE, tx: 0, ty: 0, opacity: 1 };
   }
   bboxCache.clear();
   state.selected = layer;
@@ -1028,6 +1039,7 @@ function drawCompose() {
     ctx.beginPath();
     ctx.rect(off[0], off[1], BASE, BASE);
     ctx.clip();
+    ctx.globalAlpha = opacityOf(layer);
     ctx.drawImage(item.img, off[0] + xf.tx, off[1] + xf.ty, xf.size, xf.size);
     ctx.restore();
   }
@@ -1182,6 +1194,7 @@ function drawWornScene(ctx2, W, H, view, opts = {}) {
     ctx2.beginPath();
     ctx2.rect(off[0], off[1], BASE, BASE);
     ctx2.clip();
+    ctx2.globalAlpha = opacityOf(layer, view);
     ctx2.drawImage(item.img, off[0] + xf.tx, off[1] + xf.ty, xf.size, xf.size);
     ctx2.restore();
   }
@@ -1236,9 +1249,14 @@ function wornPreviewHintText() {
   }
   if (charLoaded && outfitLoaded) {
     const hidden = !wornShowOutfit();
+    const op = outfit ? opacityOf(outfit, state.view) : 1;
+    const opNote = tr(
+      op < 1 ? '；当前衣服透明度 ' + Math.round(op * 100) + '%。' : '；可在「游戏合成」选中衣服层调整透明度。',
+      op < 1 ? '; outfit opacity is ' + Math.round(op * 100) + '%.' : '; select the Outfit layer in Compose view to adjust opacity.'
+    );
     return tr(
-      '当前视角：' + viewLabel + ' · 按游戏内顺序（躯干 → 衣服 → 头部 → 头发）实时合成' + (hidden ? '；当前已隐藏衣服层。' : '；调整位置 / 缩放会立即更新。'),
-      'View: ' + viewLabel + ' · live composite in in-game order (body → outfit → head → hair)' + (hidden ? '; outfit layer is hidden.' : '; updates as you move / scale layers.')
+      '当前视角：' + viewLabel + ' · 按游戏内顺序（躯干 → 衣服 → 头部 → 头发）实时合成' + (hidden ? '；当前已隐藏衣服层。' : '；调整位置 / 缩放 / 透明度会立即更新。') + opNote,
+      'View: ' + viewLabel + ' · live composite in in-game order (body → outfit → head → hair)' + (hidden ? '; outfit layer is hidden.' : '; updates as you move / scale / change opacity.') + opNote
     );
   }
   return tr('这里会按游戏内顺序合成当前视角已加载的图层。', 'Loaded layers for this view are composited in in-game order here.');
@@ -1276,7 +1294,10 @@ function drawRawMain() {
     return;
   }
   const xf = getXf();
+  ctx.save();
+  ctx.globalAlpha = opacityOf();
   ctx.drawImage(item.img, xf.tx, xf.ty, xf.size, xf.size);
+  ctx.restore();
   ctx.save();
   ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2; ctx.setLineDash([]);
   ctx.strokeRect(1, 1, BASE - 2, BASE - 2);
@@ -1307,7 +1328,10 @@ function drawRawPreview() {
   const xf = getXf();
   rpCtx.imageSmoothingEnabled = true;
   rpCtx.imageSmoothingQuality = 'high';
+  rpCtx.save();
+  rpCtx.globalAlpha = opacityOf();
   rpCtx.drawImage(item.img, xf.tx, xf.ty, xf.size, xf.size);
+  rpCtx.restore();
   rpCtx.strokeStyle = 'rgba(255,255,255,.35)';
   rpCtx.lineWidth = 2;
   rpCtx.strokeRect(1, 1, W - 2, H - 2);
@@ -1360,7 +1384,16 @@ function syncControls() {
   const has = !!item;
   $('selLabel').textContent = VIEW_LABEL[state.view] + ' · ' + LAYER_LABEL[state.selected] + '（' + state.selected + '）' + (has ? '' : tr(' · 未加载', ' · not loaded'));
   const controlsDisabled = !has || state.mode === 'worn';
-  ['scaleRange', 'dxInput', 'dyInput', 'btnResetLayer', 'btnExportPng'].forEach(id => $(id).disabled = controlsDisabled);
+  ['scaleRange', 'dxInput', 'dyInput', 'opacityRange', 'btnResetLayer', 'btnExportPng'].forEach(id => $(id).disabled = controlsDisabled);
+  const outfit = outfitLayerId();
+  const showOpacity = !!outfit && state.selected === outfit;
+  const opacityControl = $('opacityControl');
+  if (opacityControl) opacityControl.style.display = showOpacity ? '' : 'none';
+  if (showOpacity) {
+    const op = opacityOf(state.selected, state.view);
+    $('opacityVal').textContent = has ? Math.round(op * 100) + '%' : '—';
+    if (has) $('opacityRange').value = String(Math.round(op * 100));
+  }
   const noLoaded = loadedCount() === 0;
   const noChanges = changedCount() === 0;
   $('btnExportJson').disabled = noLoaded;
@@ -1467,6 +1500,7 @@ function renderHelp() {
       `<li>Click “Load folder” to choose the texture directory, or “Load files” to multi-select. OT preset folder: <code id="helpFolderPath">${folder}</code>.</li>` +
       `<li>Clothing textures live in their own outfit folder: <code>${outfitFolder}</code>. Load the 9 Body / Head / Hair textures from the character folder first, then click “Import outfit” and pick <code>OT_LabCoat_south.png / _east.png / _north.png</code> from the outfit folder (or “Load folder” on that folder while the preset has an Outfit layer).</li>` +
       `<li>“Import outfit” imports clothing into the <b>Outfit</b> layer: any file name works; include 正面/侧面/背面 (or south/east/north) to pick the view, and a single file goes to the current view. Images not ${BASE}×${BASE} are fitted proportionally and centered on the ${BASE} canvas. Move / scale the whole image exactly like other layers; other layers stay untouched.</li>` +
+      `<li>Select the <b>Outfit</b> layer in Compose view to adjust its <b>opacity</b> (0–100%): the compose view, worn preview, single-layer preview and exported PNG all use the same alpha; 100% is the original opaque clothing. Opacity is saved in the adjustment JSON as <code>opacity</code> (0–1).</li>` +
       `<li>In “Compose view”, drag any layer = <b>translate the whole image</b>; drag the orange corner handle or use the scale slider = <b>uniformly scale the whole image</b>. No local warping.</li>` +
       `<li><b>Worn preview</b>: switch the top tab to “Worn preview” (read-only) or watch the “Character worn preview” card on the right. It composites Body → Outfit → Head → Hair in in-game order using the current position / scale of each layer and auto-fits the character; use “Show outfit layer” to compare with / without clothing. Edits made in “Compose view” update it live (also only-outfit import previews directly).</li>` +
       `<li>“Export JSON” saves the parameters; import that JSON on any computer to resume editing.</li>` +
@@ -1476,6 +1510,7 @@ function renderHelp() {
       `<li>点「加载文件夹」选择贴图目录，或点「加载贴图」多选。OT 预设目录：<code id="helpFolderPath">${folder}</code>。</li>` +
       `<li>衣服贴图在独立衣物目录：<code>${outfitFolder}</code>。先加载角色目录的 9 张 Body / Head / Hair，再点「导入衣服」选择该目录的 <code>OT_LabCoat_south.png / _east.png / _north.png</code>（或在预设含 Outfit 层时直接「加载文件夹」该目录）。</li>` +
       `<li>点「导入衣服」可把衣服贴图导入 <b>衣服 Outfit</b> 图层：文件名可任意，含 正面/侧面/背面（或 south/east/north）自动分视角，单张默认当前视角；非 ${BASE} 图片会整图等比居中放入 ${BASE} 画布。导入后同样整图拖动 / 等比缩放，不影响其它图层。</li>` +
+      `<li>在「游戏合成」里选中 <b>衣服 Outfit</b> 图层，可调整<b>服饰透明度</b>（0–100%）：合成画面、人物着装预览、单层预览与导出 PNG 使用同一透明度；100% 为原始不透明外观。透明度会写入调整 JSON 的 <code>opacity</code> 字段（0–1）。</li>` +
       `<li>在「游戏合成」画面里拖动任意图层＝<b>整张图片整体平移</b>；拖动橙色小方块或使用缩放滑杆＝<b>整张图片等比缩放</b>，不做局部变形。</li>` +
       `<li><b>人物着装预览</b>：顶部切到「人物着装预览」是只读大图，右侧「人物着装预览」卡片随时可见。按游戏内顺序 Body → Outfit → Head → Hair 实时合成，自动聚焦人物；用「显示衣服（Outfit）」勾选框对比穿 / 不穿外套。在「游戏合成」里拖动 / 缩放后预览立即更新（只导入衣服时也能直接预览衣服本体）。</li>` +
       `<li>「导出 JSON」可保存参数，并在任何电脑上通过「导入 JSON」恢复后继续调整。</li>` +
@@ -1701,6 +1736,18 @@ $('scaleRange').addEventListener('input', () => {
   renderAll();
 });
 
+let opacitySliderPushed = false;
+$('opacityRange').addEventListener('pointerdown', () => { opacitySliderPushed = false; });
+$('opacityRange').addEventListener('keydown', () => { opacitySliderPushed = false; });
+$('opacityRange').addEventListener('change', () => { opacitySliderPushed = false; });
+$('opacityRange').addEventListener('input', () => {
+  if (!getItem() || state.selected !== outfitLayerId()) return;
+  if (!opacitySliderPushed) { pushHistory(); opacitySliderPushed = true; }
+  const pct = Math.max(0, Math.min(100, parseFloat($('opacityRange').value)));
+  getXf().opacity = Math.round(pct) / 100;
+  renderAll();
+});
+
 let shiftBeforeEdit = null;
 ['dxInput', 'dyInput'].forEach(id => {
   $(id).addEventListener('focus', () => { shiftBeforeEdit = snapshotXf(); });
@@ -1725,7 +1772,7 @@ let shiftBeforeEdit = null;
 $('btnResetLayer').onclick = () => {
   if (!getItem()) return;
   pushHistory();
-  state.xf[keyOf()] = { size: BASE, tx: 0, ty: 0 };
+  state.xf[keyOf()] = { size: BASE, tx: 0, ty: 0, opacity: 1 };
   bboxCache.clear();
   renderAll();
 };
@@ -1734,10 +1781,10 @@ $('btnRedo').onclick = redo;
 $('btnResetAll').onclick = () => {
   if (!loadedCount()) return;
   pushHistory();
-  for (const k of Object.keys(state.images)) state.xf[k] = { size: BASE, tx: 0, ty: 0 };
+  for (const k of Object.keys(state.images)) state.xf[k] = { size: BASE, tx: 0, ty: 0, opacity: 1 };
   bboxCache.clear();
   renderAll();
-  toast(tr('已把全部图层恢复到加载时的初始位置与大小（可撤销）', 'All layers restored to their initially loaded position and size (undoable)'));
+  toast(tr('已把全部图层恢复到加载时的初始位置、大小与透明度（可撤销）', 'All layers restored to their initially loaded position, scale and opacity (undoable)'));
 };
 
 $('chkOnly').onchange = e => { state.onlySelected = e.target.checked; renderAll(); };
@@ -1831,7 +1878,7 @@ function collectAdjustData() {
     logicalScale: C,
     unit: 'raw px; 1 logical px = ' + C + ' raw px',
     updatedAt: new Date().toISOString(),
-    note: 'Each changed layer is transformed as a whole: resize the whole ' + BASE + 'x' + BASE + ' source uniformly to (size x size) with premultiplied-alpha LANCZOS, then composite at integer top-left (tx, ty) inside a ' + BASE + 'x' + BASE + ' transparent canvas. No local deformation.',
+    note: 'Each changed layer is transformed as a whole: resize the whole ' + BASE + 'x' + BASE + ' source uniformly to (size x size) with premultiplied-alpha LANCZOS, then composite at integer top-left (tx, ty) inside a ' + BASE + 'x' + BASE + ' transparent canvas. No local deformation. "opacity" (0..1) multiplies the layer alpha after the transform; 1 = unchanged (opaque).',
     views: {}
   };
   for (const v of VIEWS) {
@@ -1849,6 +1896,7 @@ function collectAdjustData() {
         size: xf.size,
         tx: xf.tx,
         ty: xf.ty,
+        opacity: Number(opacityOf(l.id, v.id).toFixed(4)),
         centerShiftRaw: [Number((xf.tx + xf.size / 2 - BASE / 2).toFixed(2)), Number((xf.ty + xf.size / 2 - BASE / 2).toFixed(2))],
         centerShiftLogical: [
           Number(((xf.tx + xf.size / 2 - BASE / 2) / C).toFixed(3)),
@@ -1888,12 +1936,20 @@ function applyAdjustData(data) {
       const e = data.views[v.id] && data.views[v.id][l.id];
       if (!e) { missing++; continue; }
       let size = Number(e.size), tx = Number(e.tx), ty = Number(e.ty);
+      let opacity = e.opacity == null ? 1 : Number(e.opacity);
       if (!Number.isFinite(size) || !Number.isFinite(tx) || !Number.isFinite(ty)) {
         throw new Error(tr(
           v.id + '.' + l.id + ' 的 size/tx/ty 不是有效数字',
           'size/tx/ty of ' + v.id + '.' + l.id + ' are not valid numbers'
         ));
       }
+      if (typeof e.opacity === 'boolean' || !Number.isFinite(opacity) || opacity < 0 || opacity > 1) {
+        throw new Error(tr(
+          v.id + '.' + l.id + ' 的 opacity 必须是 0～1 的数字',
+          'opacity of ' + v.id + '.' + l.id + ' must be a number between 0 and 1'
+        ));
+      }
+      opacity = Number(opacity.toFixed(4));
       size = Math.round(size); tx = Math.round(tx); ty = Math.round(ty);
       if (size < MIN_SIZE || size > MAX_SIZE) {
         throw new Error(tr(
@@ -1901,7 +1957,7 @@ function applyAdjustData(data) {
           'size=' + size + ' of ' + v.id + '.' + l.id + ' is outside the current preset range ' + MIN_SIZE + '–' + MAX_SIZE
         ));
       }
-      updates.push({ k: keyOf(l.id, v.id), xf: { size, tx, ty }, layer: l.id, view: v.id });
+      updates.push({ k: keyOf(l.id, v.id), xf: { size, tx, ty, opacity }, layer: l.id, view: v.id });
       matched++;
     }
   }
@@ -1909,7 +1965,7 @@ function applyAdjustData(data) {
   pushHistory();
   for (const u of updates) state.xf[u.k] = u.xf;
   bboxCache.clear();
-  const firstChanged = updates.find(u => u.xf.size !== BASE || u.xf.tx !== 0 || u.xf.ty !== 0);
+  const firstChanged = updates.find(u => u.xf.size !== BASE || u.xf.tx !== 0 || u.xf.ty !== 0 || u.xf.opacity !== 1);
   if (firstChanged) { state.view = firstChanged.view; state.selected = firstChanged.layer; }
   renderAll();
   toast(tr(
@@ -1953,6 +2009,7 @@ function renderLayerCanvas(layer, view) {
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
+  g.globalAlpha = opacityOf(layer, view);
   g.drawImage(item.img, xf.tx, xf.ty, xf.size, xf.size);
   return c;
 }
@@ -2093,7 +2150,7 @@ function zipReadme(count, jsonName) {
     '',
     '本压缩包包含：',
     '- textures/：' + count + ' 张修改后的 ' + BASE + '×' + BASE + ' 透明底 PNG（只包含有改动的图层，文件名与原贴图相同）',
-    '- ' + jsonName + '：每层的整图缩放与平移参数（size / tx / ty），可用于审计或重新生成',
+    '- ' + jsonName + '：每层的整图缩放与平移参数（size / tx / ty）与透明度（opacity 0–1），可用于审计或重新生成',
     '- README.txt：本说明',
     '',
     '使用方法：',
@@ -2109,7 +2166,7 @@ function zipReadme(count, jsonName) {
     '',
     'Contents:',
     '- textures/: ' + count + ' modified ' + BASE + 'x' + BASE + ' RGBA PNGs (changed layers only, same file names as source)',
-    '- ' + jsonName + ': per-layer whole-image resize / translate parameters (size / tx / ty)',
+    '- ' + jsonName + ': per-layer whole-image resize / translate parameters (size / tx / ty) and opacity (0–1)',
     '- README.txt: this file',
     '',
     'How to use:',
@@ -2208,7 +2265,7 @@ async function saveToDirectory() {
       // 写入成功后把磁盘新贴图设为基准，避免后续 JSON 导出 / 再次保存时重复叠加
       const meta = analyzeImage(c);
       state.images[keyOf(layer, view)] = { img: c, name: fname, bbox: meta.bbox, alpha: meta.alpha };
-      state.xf[keyOf(layer, view)] = { size: BASE, tx: 0, ty: 0 };
+      state.xf[keyOf(layer, view)] = { size: BASE, tx: 0, ty: 0, opacity: 1 };
     }
     state.history = []; state.future = [];
     bboxCache.clear();

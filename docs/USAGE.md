@@ -43,11 +43,12 @@
   - 不是 512×512（含非正方形）的图片 → 整张按原比例缩放（contain）居中放入 512×512 透明画布，不变形、不裁切；JSON 记录 `normalizeToCanvas: true` 与 `sourceSize`；
   - 只替换 `Outfit` 图层，**不会清空**已经加载并调整好的躯干 / 头面部 / 头发；替换已有位置调整的衣服层前会弹出确认；
   - 导入后自动选中 `Outfit` 图层与第一个导入视角，拖动 / 滑杆 / 方向键 / 中心偏移 / 撤销重做 / 导出 JSON·PNG·ZIP / 直接保存到文件夹全部可用，操作对象始终是整张图。
+  - **服饰透明度**：在「游戏合成」里选中 `Outfit` 图层后，右侧「选中层调整」会出现「**服饰透明度（Outfit）**」滑杆（0–100%，步进 1%）；按视角独立保存，支持撤销 / 重做与「重置本层」。合成画面、人物着装预览、单层预览、导出 PNG / ZIP 与离线脚本都使用同一透明度；100% 为原始不透明外观。透明度写入 JSON 的 `opacity`（0–1）。
   - 导入后右侧「人物着装预览」卡片立刻按「躯干 → 衣服 → 头部 → 头发」合成当前视角；如果还没加载角色贴图，则直接预览衣服本体并提示先加载角色目录的 Body / Head / Hair。
 
 ## 1.2 人物着装预览（只读）
 
-RimTAE 1.3.0 起提供两种同步的着装预览，均按当前各层的位置 / 缩放实时合成，**只用于查看，不会修改贴图、JSON 或导出结果**：
+RimTAE 1.3.0 起提供两种同步的着装预览，均按当前各层的位置 / 缩放 / 透明度实时合成，**只用于查看，不会修改贴图、JSON 或导出结果**：
 
 1. **右侧「人物着装预览」卡片（常驻）**
    - 480×600（4:5）画布，自动取景聚焦已加载图层；在「游戏合成」里拖动、缩放、输入偏移、切视角、切换语言或导入 / 替换衣服后都会立即刷新。
@@ -68,7 +69,7 @@ RimTAE 1.3.0 起提供两种同步的着装预览，均按当前各层的位置 
 - 默认中文（ZH）；点击 **EN** 后，按钮、标题、模式页签、视角 / 图层页签、选中层调整、导出与预设面板、使用说明、画布参考线标签、状态栏、错误提示 / 确认框 / 通知等**整个界面**都会切换为英文；点 **ZH** 切回中文。
 - 当前选择保存在浏览器的 `localStorage`（键 `rimtae.lang`，值为 `zh` / `en`），下次打开自动沿用；不联网、不上传。
 - 内置 OT 预设自带双语标题、副标题、视角与图层标签。自定义预设可选填写 `titleEn / subtitleEn / labelEn`；不填时英文界面回退显示中文字段。
-- 导出 JSON 时的 `tool` 字段为 `RimTAE (RimworldTextureAlignEditor)`，`appVersion` 为 `1.3.0`；这些只是说明性字段，旧版 JSON 仍可直接导入。
+- 导出 JSON 时的 `tool` 字段为 `RimTAE (RimworldTextureAlignEditor)`，`appVersion` 为 `1.4.0`；这些只是说明性字段，旧版 JSON 仍可直接导入。
 
 ## 2. 调整 JSON 格式
 
@@ -78,7 +79,7 @@ RimTAE 1.3.0 起提供两种同步的着装预览，均按当前各层的位置 
 {
   "tool": "RimTAE (RimworldTextureAlignEditor)",
   "version": 1,
-  "appVersion": "1.3.0",
+  "appVersion": "1.4.0",
   "presetId": "ot-overlimit-researcher",
   "presetName": "OT_OverlimitResearcher",
   "preset": { "id": "ot-overlimit-researcher", "name": "OT_OverlimitResearcher" },
@@ -96,8 +97,21 @@ RimTAE 1.3.0 起提供两种同步的着装预览，均按当前各层的位置 
         "size": 466,
         "tx": 26,
         "ty": 13,
+        "opacity": 1,
         "centerShiftRaw": [3, -10],
         "centerShiftLogical": [0.75, -2.5]
+      },
+      "Outfit": {
+        "file": "OT_LabCoat_south.png",
+        "loadedName": "OT_LabCoat_south.png",
+        "changed": true,
+        "scale": 1,
+        "size": 512,
+        "tx": 0,
+        "ty": 0,
+        "opacity": 0.6,
+        "centerShiftRaw": [0, 0],
+        "centerShiftLogical": [0, 0]
       },
       "Head": {
         "file": "OT_OverlimitResearcher_Head_south.png",
@@ -107,6 +121,7 @@ RimTAE 1.3.0 起提供两种同步的着装预览，均按当前各层的位置 
         "size": 512,
         "tx": 0,
         "ty": 0,
+        "opacity": 1,
         "centerShiftRaw": [0, 0],
         "centerShiftLogical": [0, 0]
       }
@@ -123,6 +138,7 @@ RimTAE 1.3.0 起提供两种同步的着装预览，均按当前各层的位置 
 | `views.<视角>.<图层>.changed` | 条目 | 必须为 `true` 才会处理；`false` 或缺省跳过 |
 | `size` | 条目 | 整张源图等比缩放后的边长（原始 px 整数）；缺省视为 `canvas` |
 | `tx` / `ty` | 条目 | 缩放后的整张图**左上角**在透明画布中的整数坐标（原始 px）；可为负；缺省为 0 |
+| `opacity` | 条目（可选） | 整层透明度，0–1 的数字；缩放 / 平移后再把结果图层 alpha 乘以该值；`1` 或缺省视为原样；非法值（布尔、超出 0–1、非数字）会报错 |
 | `loadedName` | 条目 | 加载时的源文件名（推荐保留）；脚本优先按它在 `--textures` 里找源文件 |
 | `file` | 条目 | 导出 / 写回的目标文件名；脚本在 `loadedName` 找不到时按它找，输出统一为 `.png` |
 | `normalizeToCanvas` | 条目（可选） | 为 `true` 时（由「导入衣服」读入非 `canvas × canvas` 衣服图产生），脚本先把整张源图按原比例 contain 居中放入透明 `canvas × canvas` 画布，再执行整图缩放 / 平移；缺省 `false`，仍要求源图本身是 `canvas × canvas` |
@@ -135,7 +151,8 @@ RimTAE 1.3.0 起提供两种同步的着装预览，均按当前各层的位置 
 1. 若条目带 `"normalizeToCanvas": true` 且源图不是 `canvas × canvas`：先整张按原比例 contain 缩放并居中放入 `canvas × canvas` 透明画布（浏览器在导入时完成，脚本在写回前完成）；
 2. 把 `canvas × canvas` 的源图**整张**用预乘 alpha 的 LANCZOS 缩放到 `size × size`；
 3. 新建同样是 `canvas × canvas` 的全透明画布；
-4. 把缩放后的整图按左上角 `(tx, ty)` 合成上去；超出画布的部分被裁掉，不扩展画布。
+4. 把缩放后的整图按左上角 `(tx, ty)` 合成上去；超出画布的部分被裁掉，不扩展画布；
+5. 若 `opacity < 1`，把结果图层每个像素的 alpha 乘以 `opacity`（`0` 即全透明）。只改透明度、位置 / 缩放未变的图层同样会被写回。
 
 因此：
 
@@ -148,7 +165,7 @@ RimTAE 1.3.0 起提供两种同步的着装预览，均按当前各层的位置 
 早期编辑器只导出 `{ tool, version, canvas, unit, updatedAt, note, views: {...} }`，没有 `presetId / appVersion / logicalScale`。新编辑器与 `apply_adjustments.py` 都兼容：
 
 - 编辑器「导入 JSON」：`canvas` 必须与当前预设一致；`presetId` 缺失时直接按同名视角 / 图层匹配；存在且不同时会弹确认；
-- 脚本：只要求根节点有 `canvas` 与 `views`，条目里只要有 `changed`、`file` / `loadedName`、`size`、`tx`、`ty` 即可。
+- 脚本：只要求根节点有 `canvas` 与 `views`，条目里只要有 `changed`、`file` / `loadedName`、`size`、`tx`、`ty` 即可；`opacity` 可缺省（视为 1）。
 
 仓库里的 `examples/texture_adjust_20261221_132007.json` 就是这样一份旧格式的真实导出（只把正面 `Hair` 从 512 缩到 429 并平移 `(42, 56)`）。
 
@@ -232,7 +249,7 @@ python tools/apply_adjustments.py <adjust.json> --textures <贴图目录> [--out
 | `--backup-dir DIR` | 配合 `--write` 指定备份目录（不存在会自动创建）；不传时在 `--textures` 下新建唯一 `backup_YYYYMMDD_HHMMSS[_n]/`；**不能等于 `--textures`** |
 | `--version` | 显示脚本版本 |
 
-> 衣服图层若带 `"normalizeToCanvas": true`，脚本会自动把非 `canvas × canvas` 的源衣服图先整张等比 contain 居中放入透明 `canvas × canvas` 画布，再照常缩放 / 平移；结果里的 `normalizeToCanvas` 表明是否做了这一步。
+> 衣服图层若带 `"normalizeToCanvas": true`，脚本会自动把非 `canvas × canvas` 的源衣服图先整张等比 contain 居中放入透明 `canvas × canvas` 画布，再照常缩放 / 平移；带 `opacity` 时最后再缩放 alpha。结果里的 `normalizeToCanvas` 表明是否做了这一步。
 
 常用命令：
 
@@ -257,7 +274,7 @@ python tools/apply_adjustments.py texture_adjust_20261221_134000.json --textures
 ```json
 {
   "tool": "RimTAE apply_adjustments.py",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "appliedAt": "2026-12-21T13:45:00",
   "jsonPath": "/path/to/adjust.json",
   "texturesDir": "/path/to/textures",
@@ -271,6 +288,7 @@ python tools/apply_adjustments.py texture_adjust_20261221_134000.json --textures
       "size": 466,
       "tx": 26,
       "ty": 13,
+      "opacity": 1,
       "normalizeToCanvas": false,
       "source": "/path/to/textures/OT_OverlimitResearcher_Hair_south.png",
       "output": "/path/to/candidates/OT_OverlimitResearcher_Hair_south.png",

@@ -9,6 +9,8 @@ Transform model (one entry per changed layer, all values in raw pixels):
            size x size using premultiplied-alpha LANCZOS resampling.
   tx, ty   Top-left corner of the resized image inside a transparent
            canvas x canvas canvas. Parts outside the canvas are clipped.
+  opacity  Optional 0..1 multiplier applied to the resulting layer alpha
+           after the whole-image transform (1 or missing = unchanged).
 Only the whole image is scaled/translated; no local deformation is performed.
 
 Examples:
@@ -26,6 +28,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import shutil
 import sys
@@ -39,7 +42,7 @@ except ImportError:  # pragma: no cover - depends on user environment
     sys.stderr.write("Error: Pillow is required. Install it with:\n  python -m pip install pillow\n")
     sys.exit(2)
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 
 def sha256_file(path: Path) -> str:
@@ -98,7 +101,15 @@ def normalize_to_canvas(base: Image.Image, canvas: int) -> Image.Image:
     return out
 
 
-def apply_transform(src_path: Path, canvas: int, size: int, tx: int, ty: int, normalize: bool = False) -> Image.Image:
+def apply_transform(
+    src_path: Path,
+    canvas: int,
+    size: int,
+    tx: int,
+    ty: int,
+    normalize: bool = False,
+    opacity: float = 1.0,
+) -> Image.Image:
     with Image.open(src_path) as im:
         base = im.convert("RGBA")
     if base.size != (canvas, canvas):
@@ -116,6 +127,11 @@ def apply_transform(src_path: Path, canvas: int, size: int, tx: int, ty: int, no
         small = base.convert("RGBa").resize((size, size), lanczos_filter()).convert("RGBA")
     out = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
     blit_clipped(out, small, tx, ty)
+    if opacity < 1.0:
+        if opacity <= 0.0:
+            out.putalpha(Image.new("L", out.size, 0))
+        else:
+            out.putalpha(out.getchannel("A").point(lambda v: int(round(v * opacity))))
     return out
 
 
@@ -160,6 +176,20 @@ def parse_int(value: Any, label: str) -> int:
     raise ValueError("%s must be an integer, got %r" % (label, value))
 
 
+def parse_opacity(value: Any, label: str) -> float:
+    if value is None:
+        return 1.0
+    if isinstance(value, bool):
+        raise ValueError("%s must be a number between 0 and 1, got boolean" % label)
+    try:
+        opacity = float(value)
+    except (TypeError, ValueError):
+        raise ValueError("%s must be a number between 0 and 1, got %r" % (label, value))
+    if not math.isfinite(opacity) or opacity < 0.0 or opacity > 1.0:
+        raise ValueError("%s=%r is outside the supported range 0..1" % (label, value))
+    return opacity
+
+
 def collect_tasks(data: Any, textures_dir: Path) -> Tuple[int, List[Dict[str, Any]]]:
     if not isinstance(data, dict):
         raise ValueError("JSON root must be an object")
@@ -185,8 +215,9 @@ def collect_tasks(data: Any, textures_dir: Path) -> Tuple[int, List[Dict[str, An
             size = parse_int(entry.get("size", canvas), label + ".size")
             tx = parse_int(entry.get("tx", 0), label + ".tx")
             ty = parse_int(entry.get("ty", 0), label + ".ty")
-            if size == canvas and tx == 0 and ty == 0:
-                print("SKIP no-op changed layer %s (size=%d tx=0 ty=0)" % (label, size))
+            opacity = parse_opacity(entry.get("opacity"), label + ".opacity")
+            if size == canvas and tx == 0 and ty == 0 and opacity == 1.0:
+                print("SKIP no-op changed layer %s (size=%d tx=0 ty=0 opacity=1)" % (label, size))
                 continue
             if size < 1 or size > canvas * 4:
                 raise ValueError("%s.size=%d is out of the supported range 1..%d" % (label, size, canvas * 4))
@@ -206,6 +237,7 @@ def collect_tasks(data: Any, textures_dir: Path) -> Tuple[int, List[Dict[str, An
                 "size": size,
                 "tx": tx,
                 "ty": ty,
+                "opacity": opacity,
                 "source": src_path,
                 "outputName": out_name,
                 "normalize": normalize,
@@ -330,7 +362,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 src = task["source"]
                 target = textures_dir / task["outputName"]
                 before_sha = sha256_file(src)
-                img = apply_transform(src, task["canvas"], task["size"], task["tx"], task["ty"], task["normalize"])
+                img = apply_transform(src, task["canvas"], task["size"], task["tx"], task["ty"], task["normalize"], task["opacity"])
                 atomic_save_png(img, target)
                 after_sha = sha256_file(target)
                 backup_file = backup_dir / src.name if (backup_dir / src.name).is_file() else None
@@ -340,6 +372,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "size": task["size"],
                     "tx": task["tx"],
                     "ty": task["ty"],
+                    "opacity": task["opacity"],
                     "normalizeToCanvas": task["normalize"],
                     "source": str(src),
                     "output": str(target),
@@ -348,8 +381,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "backup": str(backup_file) if backup_file else None,
                     "writtenInPlace": True,
                 })
-                print("APPLIED %s.%s size=%d tx=%d ty=%d -> %s [written]"
-                      % (task["view"], task["layer"], task["size"], task["tx"], task["ty"], target))
+                print("APPLIED %s.%s size=%d tx=%d ty=%d opacity=%g -> %s [written]"
+                      % (task["view"], task["layer"], task["size"], task["tx"], task["ty"], task["opacity"], target))
 
             report_path = backup_dir / "apply_report.json"
             meta = {
@@ -375,7 +408,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 src = task["source"]
                 target = out_dir / task["outputName"]
                 before_sha = sha256_file(src)
-                img = apply_transform(src, task["canvas"], task["size"], task["tx"], task["ty"], task["normalize"])
+                img = apply_transform(src, task["canvas"], task["size"], task["tx"], task["ty"], task["normalize"], task["opacity"])
                 atomic_save_png(img, target)
                 after_sha = sha256_file(target)
                 results.append({
@@ -384,6 +417,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "size": task["size"],
                     "tx": task["tx"],
                     "ty": task["ty"],
+                    "opacity": task["opacity"],
                     "normalizeToCanvas": task["normalize"],
                     "source": str(src),
                     "output": str(target),
@@ -391,8 +425,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "outputSha256": after_sha,
                     "writtenInPlace": False,
                 })
-                print("APPLIED %s.%s size=%d tx=%d ty=%d -> %s [candidate]"
-                      % (task["view"], task["layer"], task["size"], task["tx"], task["ty"], target))
+                print("APPLIED %s.%s size=%d tx=%d ty=%d opacity=%g -> %s [candidate]"
+                      % (task["view"], task["layer"], task["size"], task["tx"], task["ty"], task["opacity"], target))
             report_path = out_dir / "apply_report.json"
             meta = {
                 "tool": "RimTAE apply_adjustments.py",
