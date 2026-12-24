@@ -3,6 +3,30 @@
 All notable changes to RimTAE (RimworldTextureAlignEditor) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.0] - 2026-12-24
+
+Added **selected-layer opacity for any layer** and **browser-local character saves** with optional startup auto-load of the last edited character (outfit excluded).
+
+### Added
+
+- **选中层透明度 / Selected layer opacity**: the opacity slider (`#opacityControl` / `#opacityRange`) is now shown for every loaded layer in Compose view, not only `Outfit`. Opacity is still stored per layer × view as `state.xf[k].opacity` (0–1), supports 1% steps, undo / redo, Reset layer, Reset all, modified detection, JSON import / export, PNG / ZIP export and `apply_adjustments.py`; all previews and exports apply the same alpha.
+- **角色存档（角色目录） / Character saves (folder path)** card (`#characterSavesCard`): “Save current” stores the current character folder name plus an internal copy of the character textures (`Body / Head / Hair`, never `Outfit`) in the browser's IndexedDB (`rimtae_character_saves_v1`). The folder name is read from `webkitRelativePath` when loading a folder; the default save name is the folder name (editable before saving, overwrite confirmation for duplicates).
+- Each save lists its name, folder name, file count and timestamp, with **Load / Rename / Delete**:
+  - Load restores the 9 character textures into the editor, fills the folder / save name, updates “last edited character”, clears any currently loaded outfit, and never imports outfit textures.
+  - Rename changes only the in-app display name (real folders and folder path are untouched) and syncs the hidden last-character record if it points to that save.
+  - Delete removes only the in-app save record; real folders / textures are never touched, and the last-character record / currently loaded textures remain.
+- **默认读取上一次编辑的角色（衣服不导入） / Auto-load last edited character on startup (no outfit)** checkbox (`#chkAutoLoadLast`): setting saved in `localStorage` (`rimtae.autoLoadLast` = `1` / `0`). On startup, when enabled and the preset matches, the editor automatically loads the last remembered character textures (`Body / Head / Hair`, no outfit) and restores the folder / save name; when disabled it starts blank.
+- Hidden `__last__` IndexedDB record remembers the latest loaded / read / saved character independently of the visible save list; normal folder loads, profile loads and profile saves update it asynchronously.
+- Bilingual labels, placeholders (new `data-en-placeholder` handling), dynamic profile info, toasts, confirmations, prompts and help entries for the new controls; English UI verified.
+- Real-asset browser CDP test (v1.5.0, 65 checks): opacity on `Hair` / `Body` with raw / worn / main rendering changes and undo / reset; folder name capture and default save name; save contents (9 files, only Body / Head / Hair, no Outfit) and IndexedDB blob persistence; rename keeps folder path and syncs `__last__`; loading a save after an outfit was loaded excludes the outfit; delete keeps `__last__` and currently loaded textures; enabling auto-load + restarting the browser restores the 9 character textures only (outfit excluded); disabling auto-load + restarting starts blank; EN / ZH labels; no runtime errors.
+
+### Changed
+
+- `APP_VERSION`, `tools/apply_adjustments.py` `VERSION`, README and `docs/USAGE.md` bumped / updated to `1.5.0`; help text and worn-preview hint now say opacity can be adjusted on any layer.
+- `handleFiles(fileList, opts)` accepts optional `sourceLabel / profileName / profileId / fromProfile / autoLoaded / skipRemember`, records original `File` objects in `state.sourceFiles` and the folder name in `state.sourceLabel`, and returns whether any texture was loaded.
+- `applyNewPreset()` clears `state.sourceFiles` / `state.sourceLabel`; `applyLanguage()` and preset changes refresh the profile card; startup calls `initCharacterSaves()`.
+- JSON schema stays `version: 1`; no change to the transform / CLI write-back semantics.
+
 ## [1.4.0] - 2026-12-23
 
 Added an **Outfit opacity** control so clothing can be made semi-transparent without changing the whole-image transform model.

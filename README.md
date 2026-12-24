@@ -1,6 +1,6 @@
 # RimTAE（RimworldTextureAlignEditor）· 角色贴图对齐编辑器
 
-**RimTAE**（全称 **RimworldTextureAlignEditor**）是一个**纯本地、零安装、跨系统**的角色分层贴图对齐工具：在浏览器里对「躯干 / 衣服 / 头面部 / 头发」等整张 512×512 贴图做**整图等比缩放 + 整体平移**，并可为衣服图层调整**透明度**，实时看到游戏里的合成效果，然后导出调整参数、PNG、修改包 ZIP，或直接写回贴图文件夹。
+**RimTAE**（全称 **RimworldTextureAlignEditor**）是一个**纯本地、零安装、跨系统**的角色分层贴图对齐工具：在浏览器里对「躯干 / 衣服 / 头面部 / 头发」等整张 512×512 贴图做**整图等比缩放 + 整体平移**，并可为**任意选中的图层**调整**透明度**，实时看到游戏里的合成效果；还能把角色目录及其贴图存成浏览器内存档，下次一键读取（衣服不导入）。调好后可导出调整参数、PNG、修改包 ZIP，或直接写回贴图文件夹。
 
 > 只做整张图片的等比缩放、整体平移与整体透明度调整，**不做局部变形、拉伸或补画**。所有处理都在本机浏览器 / Python 里完成，不上传任何贴图。界面支持右上角 `Language: ZH / EN` 一键切换中英文。
 
@@ -13,7 +13,8 @@
 - **项目预设**：内置 RimWorld mod《超限科技：百倍核心》的 `OT_OverlimitResearcher` 预设（512×512，正面/侧面/背面 × 躯干/头面部/头发 共 9 张角色贴图 + 可选的衣服 `Outfit` 层；自 R128 起实验服是独立衣物，放在 `Textures/Things/OT/Apparel/OT_LabCoat` 的 3 张 `OT_LabCoat_{south,east,north}.png`，用「导入衣服」载入；含双语标签）；支持自定义画布、视角、图层、合成偏移、文件名规则及 `titleEn / subtitleEn / labelEn` 英文文案，可导入 / 导出 / 恢复内置预设。
 - **多种加载方式**：「加载文件夹」（自动过滤 `backup_*`、`.git`、`__MACOSX`、AppleDouble 等重复或垃圾文件）；手动多选贴图；「**导入衣服**」把衣服贴图导入 `Outfit` 图层（任意文件名、自动识别正面/侧面/背面视角、任意尺寸按原比例居中放入 512 画布，只替换衣服层、不影响其它图层已调好的位置）；导入之前导出的调整 JSON 继续编辑。支持 PNG / WebP / JPEG，输出统一为 PNG。
 - **只动整张图**：在画布上拖动图层 = 整图平移；拖右下角小方块或滑杆 = 整图等比缩放（50%–150%）；也可输入「整图中心 X/Y」偏移（逻辑 px）；方向键微调、Shift+方向键加速、撤销 / 重做、单层重置。
-- **服饰透明度**：在「游戏合成」中选中「衣服 Outfit」图层后，可用「服饰透明度」滑杆把衣服调成 0–100%（步进 1%），支持逐视角独立设置、撤销 / 重做与单层重置；合成画面、人物着装预览、单层预览、导出 PNG / ZIP 与 `apply_adjustments.py` 写回都会应用同一透明度（100% 为原始不透明外观）。透明度会写入调整 JSON 的 `opacity`（0–1）字段，旧版 JSON 缺省视为 1。
+- **选中层透明度（任意图层）**：在「游戏合成」中选中任意已加载图层后，可用「选中层透明度」滑杆把该层调成 0–100%（步进 1%），支持逐视角独立设置、撤销 / 重做与单层重置；合成画面、人物着装预览、单层预览、导出 PNG / ZIP 与 `apply_adjustments.py` 写回都会应用同一透明度（100% 为原始不透明外观）。透明度会写入调整 JSON 的 `opacity`（0–1）字段，旧版 JSON 缺省视为 1。
+- **角色存档与上次角色（本机浏览器内部）**：「角色存档（角色目录）」卡片可把当前角色目录名连同角色贴图（Body / Head / Hair，不含衣服）的内部副本只保存在本机浏览器（IndexedDB）。「存储当前」建立存档（名称可自定义，留空默认用角色目录名）；每条存档可「读取」（恢复 9 张角色贴图，衣服不导入）、「重命名」（只改软件内显示名称，不改真实文件夹）、「删除」（只删 RimTAE 内部存档，不删真实文件夹或贴图）。勾选「默认读取上一次编辑的角色（衣服不导入）」后，下次打开 `index.html` 会自动读取上一次加载 / 读取的角色贴图；取消勾选则空白启动。
 - **人物着装预览**：顶部有「人物着装预览」只读大图视图，右侧还有常驻的「人物着装预览」卡片——按游戏内绘制顺序 Body → Outfit → Head → Hair 实时合成当前视角，自动聚焦人物；勾选框「显示衣服（Outfit）」可一键对比穿 / 不穿外套。在「游戏合成」里拖动 / 缩放 / 切视角后预览立即更新；只导入衣服时也能直接预览衣服本体。
 - **所见即所得**：正面 / 侧面 / 背面切换，「游戏合成」「人物着装预览」与「单层 512 纹理」三种视图，可选「仅显示选中层」「参考线」「选中层 512 边界」；参考线包含发顶 / 头顶 / 下巴 / 腿部的水平基线与头中线 / 发中线的竖直基线，方便核对比例与贴合；右侧 512×512 实时预览就是会导出的贴图内容。支持带透明边的贴图，画布用深色棋盘格显示。
 - **多种导出**：导出调整 JSON；导出当前层 PNG；导出全部修改 PNG；**导出修改包 ZIP**（修改后的 PNG + 调整 JSON + 中英说明，所有现代浏览器可用）。
@@ -63,7 +64,10 @@
 | 拖右下角橙色小方块 | 整张图片绕中心等比缩放 |
 | 「整图等比缩放」滑杆 | 50%–150%，步进 0.1% |
 | 「整图中心 X / Y」 | 整张图片中心相对原始位置的偏移，单位逻辑 px（默认 1 逻辑 px = 4 原始 px） |
-| 「服饰透明度（Outfit）」滑杆 | 仅在选中衣服 `Outfit` 图层时显示；0–100% 调整整件衣服透明度（每个视角独立），合成、着装预览、单层预览与导出同步生效；100% 为原样 |
+| 「选中层透明度」滑杆 | 在「游戏合成」中选中任意已加载图层时显示；0–100% 调整该层透明度（每个视角独立），合成、着装预览、单层预览与导出同步生效；100% 为原样 |
+| 「角色存档 → 存储当前」 | 把当前角色目录名与角色贴图（Body / Head / Hair，不含 Outfit）保存为软件内部存档（仅本机当前浏览器 IndexedDB）；输入框留空时默认用角色目录名 |
+| 存档条目「读取 / 重命名 / 删除」 | 读取恢复角色贴图（衣服不导入）；重命名只改软件内显示名称，不改真实文件夹；删除只删软件内存档，不改动真实文件夹或贴图 |
+| 「默认读取上一次编辑的角色（衣服不导入）」 | 勾选后下次打开自动读取上一次加载 / 读取的角色贴图（Body / Head / Hair），衣服不导入；关闭则空白启动 |
 | 「仅显示选中层」 | 隐藏其它图层，只留当前选中层 |
 | 「参考线」 | 显示/隐藏发顶、头顶、下巴、腿部的水平基线与头中线、发中线的竖直基线 |
 | 「选中层 512 边界」 | 显示当前层整张方形贴图的可视边界 |
@@ -146,6 +150,7 @@ Windows 上若 `python` 不可用，可改用 `py`；macOS / Linux 上一般用 
 | Safari 14+（macOS） | ✅ | ✅ | ✅ | ➖ 自动回退下载 ZIP |
 
 - 页面针对桌面操作设计，窄屏 / 手机浏览器可以打开查看，但不建议作为主要编辑环境。
+- 角色存档（IndexedDB）与启动自动读取需要浏览器允许本地 IndexedDB（Chrome / Edge / Firefox / Safari 近两年版本均支持，`file://` 直接打开也可用）；存档只存在本机当前浏览器里，清理浏览器站点数据会连同存档和自动读取设置一起移除。
 - 直接双击 `index.html`（`file://`）即可使用全部核心功能；个别浏览器若限制本地文件下载或目录授权，可改用 GitHub Pages 或在本目录运行 `python -m http.server 8000` 后访问 `http://localhost:8000/`。
 
 ## 文件命名规则与识别
@@ -212,7 +217,7 @@ Windows 上若 `python` 不可用，可改用 `py`；macOS / Linux 上一般用 
 
 ```text
 RimTAE/
-├── index.html                          # 单文件编辑器（v1.4.0，离线可用，中英双语）
+├── index.html                          # 单文件编辑器（v1.5.0，离线可用，中英双语）
 ├── presets/
 │   └── ot-overlimit-researcher.json    # 内置 OT_OverlimitResearcher 预设文件（含双语标签）
 ├── tools/
@@ -244,17 +249,18 @@ python -m unittest discover -s tools -v
 
 ## 已知限制与隐私
 
-- **只做整图变换与整体透明度**：缩放是整张 `canvas × canvas` 图片等比缩放，平移是整张图片平移，透明度作用于整张衣服图层 alpha；不支持局部移动、逐行拉伸、补画，也不会改变画布尺寸。超出画布的部分会被裁掉。
+- **只做整图变换与整体透明度**：缩放是整张 `canvas × canvas` 图片等比缩放，平移是整张图片平移，透明度作用于整张选中图层的 alpha（任意图层均可调）；不支持局部移动、逐行拉伸、补画，也不会改变画布尺寸。超出画布的部分会被裁掉。
 - **缩放范围**：编辑器滑杆为 `50%–150%`（`MIN_SIZE` 为画布 50%，`MAX_SIZE` 为画布 150%）；离线脚本接受 `1..4×canvas` 的整数值，方便手工编辑 JSON 或后续扩展。
 - **渲染差异**：浏览器 Canvas 与 Pillow 的 LANCZOS 实现可能在边缘 alpha 上产生约 1 像素阈值差异；同一输入下 `apply_adjustments.py` 与早期单预设写回脚本的输出逐字节一致。需要严格一致时统一用同一条路径（推荐离线脚本）。
 - **基准重置**：直接写回后会以写入后的贴图为新基准；如果已经保存过又继续调整，会再次备份并覆盖。要完全回到最初版本，从 `backup_*` 目录拷回即可。
 - **自定义预设保存在当前页面内存里**：刷新页面会回到内置 OT 预设；请用「导出当前预设」保存 JSON。
+- **角色存档只在本机浏览器内部**：浏览器安全模型不会把所选文件夹的完整绝对路径交给页面；RimTAE 只记录角色目录名，并在当前浏览器的 IndexedDB 里保存一份角色贴图（Body / Head / Hair，不含 Outfit）的内部副本，用于「读取」和启动自动读取。存档不跨浏览器 / 电脑同步，清理浏览器站点数据会移除存档与自动读取开关；重命名 / 删除只作用于软件内存档，不会修改或删除真实文件夹与贴图。
 - **不修改游戏或 mod 文件结构**：只替换贴图 PNG；不读存档、不改 DLL、不联网。
 - **隐私**：无统计、无遥测、无网络请求；贴图、JSON、ZIP 全部在本机生成与保存。
 
 ## English
 
-**RimTAE (RimworldTextureAlignEditor)** is a portable, zero-install, offline web tool for aligning layered character textures (e.g. Body / Outfit / Head / Hair, each a whole 512×512 image). It performs **whole-image uniform scaling and translation only**, plus optional **whole-outfit opacity** — no local warping, stretching or painting.
+**RimTAE (RimworldTextureAlignEditor)** is a portable, zero-install, offline web tool for aligning layered character textures (e.g. Body / Outfit / Head / Hair, each a whole 512×512 image). It performs **whole-image uniform scaling and translation only**, plus optional per-layer opacity for **any selected layer**, and can save character folders plus an internal copy of their character textures in this browser for one-click loading (outfit excluded) — no local warping, stretching or painting.
 
 ![RimTAE editor with English interface](docs/screenshot_en.png)
 
@@ -262,7 +268,8 @@ python -m unittest discover -s tools -v
 - **Bilingual UI**: use the `Language: ZH / EN` switch at the top-right of the header to switch the entire interface between Chinese and English (buttons, panels, view / layer tabs, canvas guide labels, status line, toasts and confirm dialogs). Chinese is the default; the choice is stored in `localStorage` on that computer.
 - **Use it**: load a texture folder (nested `backup_*`, `.git`, `__MACOSX` and AppleDouble files are ignored) or select files manually; drag a layer to move the whole image, drag the corner handle / slider to scale it uniformly, type center offsets in logical pixels, nudge with arrow keys, undo / redo. Switch front / side / back views and compare compose view, read-only worn preview and single raw texture. Export an adjustment JSON (re-importable on any machine), PNG(s), or a **bundle ZIP** (changed PNGs + JSON + README) in any modern browser.
 - **Outfit layer & “Import outfit”**: the built-in preset includes a 4th `Outfit` layer (9 character textures Body / Head / Hair + optional 3 outfit textures) drawn between Body and Head. Since R128 the lab coat is separate apparel in `Textures/Things/OT/Apparel/OT_LabCoat` (`OT_LabCoat_{south,east,north}.png`); load the character folder first, then use “Import outfit” to load the coat (export keeps the `OT_LabCoat_*.png` names so it writes straight back to that folder). The **Import outfit** button loads clothing textures with practically any file name: `正面 / 侧面 / 背面` (or `south / east / north`, `front / side / back`) in the name selects the view; a single file goes to the current view. Non-512×512 clothing images are scaled proportionally (contain) and centered on the 512 canvas without distortion or cropping (recorded as `"normalizeToCanvas": true` + `sourceSize` in the JSON; the CLI applies the same normalization). Importing replaces only the Outfit layer and keeps other layers and their adjustments untouched; the imported outfit can then be moved / scaled as a whole image like any other layer.
-- **Outfit opacity**: select the **Outfit** layer in Compose view to adjust **Outfit opacity** from 0–100% (1% steps, independent per view, undo / redo / reset supported). The compose canvas, worn preview, single-layer preview, exported PNG / ZIP and `apply_adjustments.py` all apply the same alpha (100% is the original opaque outfit). It is stored as `opacity` (0–1) in the adjustment JSON; missing in older JSON means 1.
+- **Selected layer opacity (any layer)**: select any loaded layer in Compose view to adjust its **opacity** from 0–100% (1% steps, independent per view, undo / redo / reset supported). The compose canvas, worn preview, single-layer preview, exported PNG / ZIP and `apply_adjustments.py` all apply the same alpha (100% is the original opaque look). It is stored as `opacity` (0–1) in the adjustment JSON; missing in older JSON means 1.
+- **Character saves & last character (inside this browser only)**: the “Character saves (folder path)” card saves the current character folder name plus an internal copy of the character textures (Body / Head / Hair, never Outfit) in this browser's IndexedDB. “Save current” creates a save (custom name, defaults to the folder name). Each save can be **Load**ed (restores the 9 character textures; outfit is not imported), **Rename**d (in-app display name only; the real folder is untouched) or **Delete**d (removes only the RimTAE internal save; real folders and files are untouched). Enable **“Auto-load last edited character on startup (no outfit)”** to reopen the last loaded character next time; disable it to start blank.
 - **Worn preview**: switch the top tab to **“Worn preview”** for a clean read-only large composite, or watch the always-visible **“Character worn preview”** card on the right while editing. It composites `Body → Outfit → Head → Hair` in in-game order for the current view with the current position / scale / opacity of each layer, auto-fits the character and re-renders live as you move / scale / change opacity layers or switch views. The **“Show outfit layer”** checkbox temporarily hides / shows the outfit for comparison without changing the textures, JSON or exports (framing stays fixed). Importing only the outfit still previews the clothing itself and reminds you to load the character folder.
 - **Write back**:
   - Chromium desktop: **Save directly to texture folder…** backs up originals into `backup_YYYYMMDD_HHMMSS[_n]/` and overwrites changed PNGs atomically; other browsers automatically fall back to downloading the bundle ZIP.
@@ -275,6 +282,7 @@ python -m unittest discover -s tools -v
     Uses premultiplied-alpha LANCZOS on the whole image, applies optional layer `opacity` after the transform, validates canvas size, writes an `apply_report.json`, and keeps the output byte-identical to the original single-project script when opacity is 1.
 - **Presets**: the built-in `OT_OverlimitResearcher` preset is included in `presets/ot-overlimit-researcher.json`; build custom presets (canvas, views, layers, compose offsets, filename matching, plus optional English fields `titleEn / subtitleEn / labelEn`) by exporting the current preset, editing the JSON and importing it back. Missing English fields fall back to the Chinese text. Full details are in [`docs/USAGE.md`](docs/USAGE.md).
 - **Tests**: `python -m unittest discover -s tools -v` (18 tests, synthetic textures, Pillow only). GitHub Actions runs them on Ubuntu, Windows and macOS.
+- **Character saves stay in this browser**: browsers never expose the full absolute path of a chosen folder to the page; RimTAE only records the folder name and keeps an internal copy of the character textures (Body / Head / Hair, never Outfit) in IndexedDB for Load and startup auto-load. Saves do not sync across browsers / computers, and clearing site data removes saves and the auto-load setting. Rename / Delete only affect the in-app save and never touch real folders or files.
 - **License**: MIT.
 
 ## License

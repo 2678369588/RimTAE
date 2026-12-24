@@ -114,6 +114,17 @@
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .readout{font-size:12px;color:#cbd7c3;background:#151c14;border:1px solid var(--line);border-radius:8px;padding:8px 9px;margin:2px 0 10px;line-height:1.55;white-space:pre-line;word-break:break-word}
   .mini-btns{display:flex;gap:8px;flex-wrap:wrap}
+  .profile-add{display:flex;gap:7px;align-items:center;margin-bottom:8px}
+  .profile-add input{flex:1;min-width:0;background:#151c14;border:1px solid var(--line);border-radius:7px;color:var(--text);padding:7px 8px;font-size:12px}
+  .profile-add input:focus{outline:none;border-color:var(--accent)}
+  .profile-list{display:flex;flex-direction:column;gap:7px;max-height:230px;overflow:auto}
+  .profile-empty{font-size:12px;color:var(--muted);padding:4px 2px}
+  .profile-item{background:#151c14;border:1px solid var(--line);border-radius:8px;padding:8px 9px}
+  .profile-name{font-size:13px;font-weight:700;color:var(--text);overflow-wrap:anywhere}
+  .profile-meta{font-size:11px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+  .profile-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  .profile-actions .btn{padding:4px 8px;font-size:11px;border-radius:6px}
+  .profile-actions .btn.danger{color:var(--danger);border-color:#6d3c39}
   .raw-preview-wrap{width:100%;max-width:230px;margin:2px auto 8px;background:#0f140e;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
   .worn-preview-wrap{position:relative;width:100%;max-width:230px;margin:2px auto 8px;background:#0f140e;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
   #wornPreview{display:block;width:100%;height:auto;aspect-ratio:4/5}
@@ -225,7 +236,7 @@
           </div>
         </div>
         <div class="control" id="opacityControl" style="display:none">
-          <label><span data-en="Outfit opacity">服饰透明度（Outfit）</span><span id="opacityVal">100%</span></label>
+          <label><span data-en="Selected layer opacity">选中层透明度</span><span id="opacityVal">100%</span></label>
           <input id="opacityRange" type="range" min="0" max="100" step="1" value="100">
         </div>
         <div class="readout" id="bboxReadout">—</div>
@@ -265,6 +276,18 @@
         <div class="hint" data-en="A preset defines the canvas size, views / layers, compose offsets and filename matching rules. Export the current preset, edit the JSON and import it back to customize.">预设决定画布尺寸、视角 / 图层、合成偏移与文件命名识别规则；可在导出的 JSON 基础上修改后重新导入。</div>
       </div>
 
+      <div class="card" id="characterSavesCard">
+        <h2 data-en="Character saves (folder path)">角色存档（角色目录）</h2>
+        <div class="readout" id="profileInfo">—</div>
+        <div class="profile-add">
+          <input id="profileNameInput" type="text" maxlength="60" placeholder="存档名称（仅软件内显示）" data-en-placeholder="Save name (in-app display only)">
+          <button id="btnSaveProfile" class="btn small accent" data-en="Save current">存储当前</button>
+        </div>
+        <div class="profile-list" id="profileList"></div>
+        <label class="chk" style="margin-top:9px"><input id="chkAutoLoadLast" type="checkbox"> <span data-en="Auto-load last edited character on startup (no outfit)">默认读取上一次编辑的角色（衣服不导入）</span></label>
+        <div class="hint" id="profileHint" data-en="Saves live only inside this browser on this computer: the folder name plus an internal copy of the character textures (Body / Head / Hair, never Outfit). Rename / Delete only change the in-app save and never touch real folders or files.">存档只保存在本机浏览器内部：记录角色目录名，并保存一份角色贴图（Body / Head / Hair，不含衣服）供一键读取；重命名 / 删除只作用于软件内存档，不会改动或删除真实文件夹。</div>
+      </div>
+
       <div class="card help">
         <h2 data-en="How to use">使用方法</h2>
         <ol id="helpList">
@@ -286,7 +309,7 @@
    ============================================================ */
 const APP_NAME = 'RimTAE';
 const APP_FULL_NAME = 'RimworldTextureAlignEditor';
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const EDITOR_VERSION = 1;
 const DPR = 2;
 
@@ -467,7 +490,9 @@ const state = {
   selected: preferredLayerId(),
   mode: 'compose',        // compose | worn | raw
   images: {},             // `${layer}_${view}` -> { img, name, bbox, alpha }
-  xf: {},                 // `${layer}_${view}` -> { size, tx, ty }  都是 raw px
+  xf: {},                 // `${layer}_${view}` -> { size, tx, ty, opacity }  都是 raw px
+  sourceFiles: {},        // `${layer}_${view}` -> 原始 File（用于角色存档内部保存）
+  sourceLabel: '',        // 读取的角色目录名
   onlySelected: false,
   showBases: true,
   showBounds: false,
@@ -495,7 +520,7 @@ function getXf(layer = state.selected, view = state.view) {
   else if (state.xf[k].opacity == null) state.xf[k].opacity = 1;
   return state.xf[k];
 }
-// 透明度只对服饰（Outfit）层提供界面滑杆，但数据 / 导出 / Python 写回支持任意图层（0..1，1 = 完全显示）
+// 透明度对任意选中图层提供界面滑杆（0..1，1 = 完全显示）；数据 / 导出 / Python 写回同样支持任意图层
 function opacityOf(layer = state.selected, view = state.view) {
   const xf = state.xf[keyOf(layer, view)];
   const raw = xf && xf.opacity != null ? Number(xf.opacity) : 1;
@@ -654,8 +679,20 @@ function analyzeImage(img) {
   return { bbox, alpha };
 }
 
+function fileRelPath(file) {
+  return file.webkitRelativePath || file._relPath || '';
+}
+function folderPathFromFiles(files) {
+  const rels = files.map(fileRelPath).filter(Boolean);
+  if (!rels.length) return '';
+  const dirs = rels.map(r => r.split('/').slice(0, -1).join('/')).filter(Boolean);
+  if (!dirs.length) return '';
+  const roots = Array.from(new Set(dirs.map(d => d.split('/')[0])));
+  if (roots.length === 1) return roots[0];
+  return dirs[0];
+}
 function isIgnoredFile(file) {
-  const rel = file.webkitRelativePath || '';
+  const rel = fileRelPath(file);
   if (rel) {
     const parts = rel.split('/');
     if (parts.some(seg => /^backup_/i.test(seg) || seg === '__MACOSX' || seg === '.git')) return true;
@@ -663,16 +700,19 @@ function isIgnoredFile(file) {
   return /^\._/.test(file.name);
 }
 
-async function handleFiles(fileList) {
+async function handleFiles(fileList, opts = {}) {
   if (loadedCount() && changedCount() > 0) {
-    if (!window.confirm(tr('加载新的贴图会清空当前未导出的修改，确定继续吗？', 'Loading new textures will discard unexported changes. Continue?'))) return;
+    if (!window.confirm(tr('加载新的贴图会清空当前未导出的修改，确定继续吗？', 'Loading new textures will discard unexported changes. Continue?'))) return false;
   }
   const files = Array.from(fileList || []);
+  const folderLabel = opts.sourceLabel || folderPathFromFiles(files) || '';
   const parsed = [], unknown = [], ignored = [];
   for (const f of files) {
     if (isIgnoredFile(f)) { ignored.push(f.name); continue; }
-    const p = parseFileName(f.name) || parseOutfitFallback(f.name);
-    if (p) parsed.push({ file: f, ...p, depth: (f.webkitRelativePath || f.name).split('/').length });
+    const p = (f._forceLayer && f._forceView)
+      ? { layer: f._forceLayer, view: f._forceView }
+      : (parseFileName(f.name) || parseOutfitFallback(f.name));
+    if (p) parsed.push({ file: f, ...p, depth: (fileRelPath(f) || f.name).split('/').length });
     else unknown.push(f.name);
   }
   if (!parsed.length) {
@@ -680,7 +720,7 @@ async function handleFiles(fileList) {
       `没有识别到符合当前预设文件名规则的图片（需要包含 ${LAYERS.map(l => l.id).join(' / ')} 与 ${VIEWS.map(v => v.id).join(' / ')}）`,
       `No images match the current preset naming rule (names must contain ${LAYERS.map(l => l.id).join(' / ')} and ${VIEWS.map(v => v.id).join(' / ')})`
     ));
-    return;
+    return false;
   }
   parsed.sort((a, b) => a.depth - b.depth || a.file.name.localeCompare(b.file.name));
   const chosen = [], seenKeys = new Set(), duplicates = [];
@@ -693,6 +733,8 @@ async function handleFiles(fileList) {
 
   state.images = {};
   state.xf = {};
+  state.sourceFiles = {};
+  state.sourceLabel = folderLabel;
   state.history = []; state.future = [];
   bboxCache.clear();
 
@@ -717,6 +759,7 @@ async function handleFiles(fileList) {
       const meta = analyzeImage(img);
       const k = keyOf(layer, view);
       state.images[k] = { img, name: file.name, bbox: meta.bbox, alpha: meta.alpha, normalizedFrom };
+      state.sourceFiles[k] = file;
       state.xf[k] = { size: BASE, tx: 0, ty: 0, opacity: 1 };
       loaded++;
     } catch (err) {
@@ -740,7 +783,10 @@ async function handleFiles(fileList) {
   }
 
   renderAll();
+  if ($('profileNameInput')) $('profileNameInput').value = opts.profileName || folderLabel || '';
   const notes = [];
+  if (opts.fromProfile) notes.push(tr(`已读取角色存档“${opts.fromProfile}”（衣服不导入）`, `Loaded character save “${opts.fromProfile}” (outfit not imported)`));
+  else if (opts.autoLoaded) notes.push(tr(`已自动读取上一次编辑的角色${(opts.profileName || folderLabel) ? '：' + (opts.profileName || folderLabel) : ''}（衣服不导入）`, `Auto-loaded last edited character${(opts.profileName || folderLabel) ? ': ' + (opts.profileName || folderLabel) : ''} (outfit not imported)`));
   if (loaded) notes.push(tr(`已加载 ${loaded}/${LAYERS.length * VIEWS.length} 张贴图`, `Loaded ${loaded}/${LAYERS.length * VIEWS.length} textures`));
   if (normalizedCount) notes.push(tr(`其中 ${normalizedCount} 张衣服图非 ${BASE}×${BASE}，已按原比例居中放入 ${BASE} 画布`, `${normalizedCount} outfit image(s) were not ${BASE}×${BASE}; fitted proportionally and centered on the ${BASE} canvas`));
   if (badSize.length) notes.push(tr(`跳过尺寸不符 ${badSize.length} 张（需 ${BASE}×${BASE}）：${badSize.slice(0, 3).join('、')}`, `Skipped ${badSize.length} mismatched size(s) (need ${BASE}×${BASE}): ${badSize.slice(0, 3).join(', ')}`));
@@ -749,6 +795,17 @@ async function handleFiles(fileList) {
   if (unknown.length) notes.push(tr(`忽略未识别 ${unknown.length} 个文件`, `Ignored ${unknown.length} unrecognized file(s)`));
   if (!loaded) notes.unshift(tr('未能加载任何贴图', 'No textures were loaded'));
   toast(notes.join(tr('；', '; ')));
+  if (loadedCharacterCount() > 0) {
+    if (!opts.skipRemember) {
+      rememberLastCharacter({
+        name: opts.profileName || folderLabel || tr('未命名角色', 'Unnamed character'),
+        folderPath: folderLabel,
+        profileId: opts.profileId || null
+      }).catch(err => console.warn('remember last character failed', err));
+    }
+    renderProfileUI();
+  }
+  return loaded > 0;
 }
 
 /* 导入衣服：只替换/写入 Outfit 图层，不影响已加载的躯干 / 头面部 / 头发及其调整 */
@@ -843,6 +900,381 @@ async function handleOutfitFiles(fileList) {
   ) + unresolved.slice(0, 3).map(f => f.name).join(tr('、', ', ')));
   toast(notes.join(tr('；', '; ')));
 }
+
+/* ============================================================
+   角色存档（只在本机浏览器内部）：目录名 + 角色贴图副本，不含衣服
+   ============================================================ */
+const PROFILE_DB_NAME = 'rimtae_character_saves_v1';
+const PROFILE_STORE = 'saves';
+const LAST_CHARACTER_KEY = '__last__';
+let profileDbPromise = null;
+let characterProfiles = [];
+let profileStorageAvailable = true;
+
+function characterLayerIds() {
+  const outfit = outfitLayerId();
+  const roles = preset.roles || {};
+  const ids = [roles.body, roles.head, roles.hair].filter(id => id && LAYERS.some(l => l.id === id));
+  const uniq = Array.from(new Set(ids));
+  if (uniq.length) return uniq;
+  return LAYERS.map(l => l.id).filter(id => id !== outfit);
+}
+function loadedCharacterCount() {
+  const ids = characterLayerIds();
+  let n = 0;
+  for (const l of LAYERS) if (ids.includes(l.id)) for (const v of VIEWS) if (getItem(l.id, v.id)) n++;
+  return n;
+}
+function openProfileDB() {
+  if (profileDbPromise) return profileDbPromise;
+  profileDbPromise = new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error('IndexedDB is not available')); return; }
+    let req;
+    try { req = indexedDB.open(PROFILE_DB_NAME, 1); } catch (err) { reject(err); return; }
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(PROFILE_STORE)) db.createObjectStore(PROFILE_STORE, { keyPath: 'id' });
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+    req.onblocked = () => reject(new Error('IndexedDB blocked'));
+  });
+  return profileDbPromise;
+}
+async function dbGetAllProfiles() {
+  const db = await openProfileDB();
+  return new Promise((resolve, reject) => {
+    let tx;
+    try { tx = db.transaction(PROFILE_STORE, 'readonly'); } catch (err) { reject(err); return; }
+    const req = tx.objectStore(PROFILE_STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error || tx.error || new Error('read failed'));
+  });
+}
+async function dbGetProfile(id) {
+  const db = await openProfileDB();
+  return new Promise((resolve, reject) => {
+    let tx;
+    try { tx = db.transaction(PROFILE_STORE, 'readonly'); } catch (err) { reject(err); return; }
+    const req = tx.objectStore(PROFILE_STORE).get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error || tx.error || new Error('read failed'));
+  });
+}
+async function dbPutProfile(rec) {
+  const db = await openProfileDB();
+  return new Promise((resolve, reject) => {
+    let tx;
+    try { tx = db.transaction(PROFILE_STORE, 'readwrite'); } catch (err) { reject(err); return; }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('write failed'));
+    tx.onabort = () => reject(tx.error || new Error('write aborted'));
+    tx.objectStore(PROFILE_STORE).put(rec);
+  });
+}
+async function dbDeleteProfile(id) {
+  const db = await openProfileDB();
+  return new Promise((resolve, reject) => {
+    let tx;
+    try { tx = db.transaction(PROFILE_STORE, 'readwrite'); } catch (err) { reject(err); return; }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('delete failed'));
+    tx.onabort = () => reject(tx.error || new Error('delete aborted'));
+    tx.objectStore(PROFILE_STORE).delete(id);
+  });
+}
+
+function collectCharacterSnapshot() {
+  const ids = new Set(characterLayerIds());
+  const out = [];
+  for (const l of LAYERS) {
+    if (!ids.has(l.id)) continue;
+    for (const v of VIEWS) {
+      const k = keyOf(l.id, v.id);
+      const item = state.images[k];
+      const src = state.sourceFiles[k];
+      if (!item || !src) continue;
+      let blob = src;
+      if (typeof src.slice === 'function') {
+        try { blob = src.slice(0, src.size, src.type || 'image/png'); } catch (_) { blob = src; }
+      }
+      out.push({
+        layer: l.id, view: v.id,
+        name: item.name || src.name || (l.id + '_' + v.id + '.png'),
+        type: src.type || 'image/png', blob
+      });
+    }
+  }
+  return out;
+}
+function restoreProfileFiles(rec) {
+  const files = [];
+  for (const f of (rec.files || [])) {
+    if (!f || !f.blob) continue;
+    const name = f.name || ((f.layer || 'Layer') + '_' + (f.view || 'view') + '.png');
+    const type = f.type || f.blob.type || 'image/png';
+    let file;
+    try { file = new File([f.blob], name, { type }); } catch (_) { file = f.blob; }
+    try { Object.defineProperty(file, 'name', { value: name, configurable: true }); } catch (_) { try { file.name = name; } catch (__) {} }
+    const base = (rec.folderPath || '').replace(/\/+$/, '');
+    try { Object.defineProperty(file, '_relPath', { value: (base ? base + '/' : '') + name, configurable: true }); } catch (_) {}
+    if (f.layer) { try { Object.defineProperty(file, '_forceLayer', { value: f.layer, configurable: true }); } catch (_) {} }
+    if (f.view) { try { Object.defineProperty(file, '_forceView', { value: f.view, configurable: true }); } catch (_) {} }
+    files.push(file);
+  }
+  return files;
+}
+function formatProfileTime(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function renderProfileUI() {
+  const input = $('profileNameInput');
+  if (input) input.placeholder = tr('存档名称（仅软件内显示）', 'Save name (in-app display only)');
+  const charCount = loadedCharacterCount();
+  const info = $('profileInfo');
+  if (info) {
+    const folderText = state.sourceLabel || tr('未指定目录名（手动加载）', 'No folder name (manual load)');
+    info.textContent = charCount > 0
+      ? tr(
+          '当前角色目录：' + folderText + '\n已加载角色贴图 ' + charCount + ' 张（存档不含衣服）',
+          'Current character folder: ' + folderText + '\n' + charCount + ' character texture(s) loaded (outfit not saved)'
+        )
+      : tr('尚未加载角色贴图（Body / Head / Hair）；加载角色文件夹后可点击“存储当前”。',
+          'No character textures (Body / Head / Hair) loaded yet; load a character folder, then click “Save current”.');
+  }
+  const saveBtn = $('btnSaveProfile');
+  if (saveBtn) saveBtn.disabled = charCount === 0 || !profileStorageAvailable;
+  const chk = $('chkAutoLoadLast');
+  if (chk) chk.disabled = !profileStorageAvailable;
+  const list = $('profileList');
+  if (!list) return;
+  list.innerHTML = '';
+  if (!profileStorageAvailable) {
+    const d = document.createElement('div');
+    d.className = 'profile-empty';
+    d.textContent = tr('当前浏览器无法使用内部存档存储（IndexedDB 不可用）。', 'Internal save storage is unavailable in this browser (IndexedDB unavailable).');
+    list.appendChild(d);
+    return;
+  }
+  const items = characterProfiles
+    .filter(p => p && p.id !== LAST_CHARACTER_KEY && ((p.presetId || preset.id) === preset.id))
+    .sort((a, b) => (b.lastUsedAt || b.updatedAt || 0) - (a.lastUsedAt || a.updatedAt || 0));
+  if (!items.length) {
+    const d = document.createElement('div');
+    d.className = 'profile-empty';
+    d.textContent = tr('还没有角色存档。点击“存储当前”把当前角色目录存下来。', 'No character saves yet. Click “Save current” to save the current character folder.');
+    list.appendChild(d);
+    return;
+  }
+  for (const p of items) {
+    const item = document.createElement('div');
+    item.className = 'profile-item';
+    item.dataset.profileId = p.id;
+    const nm = document.createElement('div');
+    nm.className = 'profile-name';
+    nm.textContent = p.name || tr('未命名角色', 'Unnamed character');
+    const meta = document.createElement('div');
+    meta.className = 'profile-meta';
+    const n = Array.isArray(p.files) ? p.files.length : 0;
+    meta.textContent = tr(
+      '目录：' + (p.folderPath || '手动加载') + ' · ' + n + ' 张 · ' + formatProfileTime(p.lastUsedAt || p.updatedAt),
+      'Folder: ' + (p.folderPath || 'manual load') + ' · ' + n + ' file(s) · ' + formatProfileTime(p.lastUsedAt || p.updatedAt)
+    );
+    const actions = document.createElement('div');
+    actions.className = 'profile-actions';
+    const addBtn = (label, cls, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn small' + (cls ? ' ' + cls : '');
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      actions.appendChild(b);
+    };
+    addBtn(tr('读取', 'Load'), '', () => loadCharacterProfile(p.id));
+    addBtn(tr('重命名', 'Rename'), '', () => renameCharacterProfile(p.id));
+    addBtn(tr('删除', 'Delete'), 'danger', () => deleteCharacterProfile(p.id));
+    item.append(nm, meta, actions);
+    list.appendChild(item);
+  }
+}
+async function refreshProfiles() {
+  try {
+    const all = await dbGetAllProfiles();
+    characterProfiles = (all || []).filter(p => p && p.id !== LAST_CHARACTER_KEY);
+    profileStorageAvailable = true;
+  } catch (err) {
+    console.warn('profile storage unavailable:', err);
+    characterProfiles = [];
+    profileStorageAvailable = false;
+  }
+  renderProfileUI();
+}
+async function rememberLastCharacter({ name, folderPath, profileId }) {
+  const files = collectCharacterSnapshot();
+  if (!files.length) return;
+  await dbPutProfile({
+    id: LAST_CHARACTER_KEY,
+    presetId: preset.id,
+    profileId: profileId || null,
+    name: name || folderPath || tr('未命名角色', 'Unnamed character'),
+    folderPath: folderPath || state.sourceLabel || '',
+    files,
+    updatedAt: Date.now(),
+    lastUsedAt: Date.now()
+  });
+}
+async function saveCharacterProfile() {
+  const snapshot = collectCharacterSnapshot();
+  if (!snapshot.length) {
+    toast(tr('当前还没有加载角色贴图（Body / Head / Hair）', 'No character textures (Body / Head / Hair) are loaded yet'));
+    return;
+  }
+  const input = $('profileNameInput');
+  let name = ((input && input.value) || '').trim();
+  if (!name) name = state.sourceLabel || tr('未命名角色', 'Unnamed character');
+  if (name.length > 60) name = name.slice(0, 60);
+  const existing = characterProfiles.find(p => p && p.name === name && (p.presetId || preset.id) === preset.id);
+  if (existing) {
+    if (!window.confirm(tr(
+      '已有同名存档“' + name + '”，要覆盖它吗？（只更新 RimTAE 内部存档）',
+      'A save named “' + name + '” already exists. Overwrite it (inside RimTAE only)?'
+    ))) return;
+  }
+  const now = Date.now();
+  const rec = {
+    id: existing ? existing.id : ('p_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 8)),
+    presetId: preset.id,
+    name,
+    folderPath: state.sourceLabel || '',
+    files: snapshot,
+    createdAt: existing && existing.createdAt ? existing.createdAt : now,
+    updatedAt: now,
+    lastUsedAt: now
+  };
+  try {
+    await dbPutProfile(rec);
+    await dbPutProfile({
+      id: LAST_CHARACTER_KEY, presetId: preset.id, profileId: rec.id, name, folderPath: rec.folderPath,
+      files: snapshot, updatedAt: now, lastUsedAt: now
+    });
+  } catch (err) {
+    console.error(err);
+    toast(tr('存储失败：', 'Save failed: ') + ((err && err.message) || err));
+    return;
+  }
+  await refreshProfiles();
+  if (input) input.value = '';
+  toast(tr(
+    '已存储角色存档“' + name + '”（只保存在本机浏览器内部；不保存衣服）',
+    'Saved character profile “' + name + '” (stored in this browser only; outfit not saved)'
+  ));
+}
+async function loadCharacterProfile(id) {
+  let rec;
+  try { rec = await dbGetProfile(id); } catch (err) { toast(tr('读取存档失败：', 'Failed to read save: ') + ((err && err.message) || err)); return; }
+  if (!rec || !Array.isArray(rec.files) || !rec.files.length) {
+    toast(tr('存档不存在或没有可读取的角色贴图', 'Save not found or contains no character textures'));
+    return;
+  }
+  const files = restoreProfileFiles(rec);
+  if (!files.length) { toast(tr('存档里没有可读取的角色贴图', 'This save contains no readable character textures')); return; }
+  const ok = await handleFiles(files, {
+    sourceLabel: rec.folderPath || '',
+    profileName: rec.name || '',
+    profileId: rec.id,
+    fromProfile: rec.name || ''
+  });
+  if (ok) {
+    rec.lastUsedAt = Date.now();
+    try { await dbPutProfile(rec); } catch (err) { console.warn(err); }
+    const input = $('profileNameInput');
+    if (input) input.value = rec.name || '';
+    await refreshProfiles();
+  }
+}
+async function renameCharacterProfile(id) {
+  const p = characterProfiles.find(x => x.id === id);
+  if (!p) return;
+  const raw = window.prompt(
+    tr('重命名存档（只改 RimTAE 内部显示名称，不改真实文件夹）：', 'Rename save (in-app display name only; the real folder is untouched):'),
+    p.name || ''
+  );
+  if (raw == null) return;
+  const next = raw.trim();
+  if (!next || next === p.name) return;
+  if (next.length > 60) { toast(tr('名称过长（最多 60 个字符）', 'Name is too long (max 60 characters)')); return; }
+  if (characterProfiles.some(x => x.id !== id && x.name === next && (x.presetId || preset.id) === preset.id)) {
+    toast(tr('已有同名存档，请换一个名称', 'A save with this name already exists'));
+    return;
+  }
+  p.name = next;
+  p.updatedAt = Date.now();
+  try { await dbPutProfile(p); } catch (err) { toast(tr('重命名失败：', 'Rename failed: ') + ((err && err.message) || err)); return; }
+  try {
+    const last = await dbGetProfile(LAST_CHARACTER_KEY);
+    if (last && last.profileId === id) {
+      last.name = next; last.updatedAt = Date.now();
+      await dbPutProfile(last);
+    }
+  } catch (err) { console.warn('sync last character name failed:', err); }
+  await refreshProfiles();
+  toast(tr('已重命名为“' + next + '”（只改软件内存档，真实文件夹未动）', 'Renamed to “' + next + '” (in-app save only; real folder untouched)'));
+}
+async function deleteCharacterProfile(id) {
+  const p = characterProfiles.find(x => x.id === id);
+  if (!p) return;
+  if (!window.confirm(tr(
+    '删除存档“' + p.name + '”？\n只删除 RimTAE 内部存档，不会删除或修改真实文件夹和贴图。',
+    'Delete save “' + p.name + '”?\nThis only removes the RimTAE internal save; the real folder and textures are untouched.'
+  ))) return;
+  try { await dbDeleteProfile(id); } catch (err) { toast(tr('删除失败：', 'Delete failed: ') + ((err && err.message) || err)); return; }
+  await refreshProfiles();
+  toast(tr('已删除存档“' + p.name + '”（真实文件夹未动）', 'Deleted save “' + p.name + '” (real folder untouched)'));
+}
+function readAutoLoadSetting() {
+  try { return localStorage.getItem('rimtae.autoLoadLast') === '1'; } catch (_) { return false; }
+}
+async function initCharacterSaves() {
+  const chk = $('chkAutoLoadLast');
+  const auto = readAutoLoadSetting();
+  if (chk) chk.checked = auto;
+  await refreshProfiles();
+  if (!auto) return;
+  try {
+    const rec = await dbGetProfile(LAST_CHARACTER_KEY);
+    if (!rec || !Array.isArray(rec.files) || !rec.files.length) return;
+    if (rec.presetId && rec.presetId !== preset.id) return;
+    const files = restoreProfileFiles(rec);
+    if (!files.length) return;
+    await handleFiles(files, {
+      sourceLabel: rec.folderPath || '',
+      profileName: rec.name || '',
+      autoLoaded: true,
+      skipRemember: true
+    });
+  } catch (err) {
+    console.warn('auto-load last character failed:', err);
+  }
+}
+
+$('btnSaveProfile').addEventListener('click', saveCharacterProfile);
+$('profileNameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); saveCharacterProfile(); }
+});
+$('chkAutoLoadLast').addEventListener('change', e => {
+  const on = !!e.target.checked;
+  try { localStorage.setItem('rimtae.autoLoadLast', on ? '1' : '0'); } catch (_) {}
+  toast(on
+    ? tr('已开启：下次打开 RimTAE 时默认读取上一次编辑的角色（衣服不导入）', 'Enabled: the last edited character will be auto-loaded on next startup (outfit not imported)')
+    : tr('已关闭：下次打开 RimTAE 从空白开始', 'Disabled: RimTAE will start empty next time'));
+});
 
 /* ============================================================
    几何计算
@@ -1249,14 +1681,9 @@ function wornPreviewHintText() {
   }
   if (charLoaded && outfitLoaded) {
     const hidden = !wornShowOutfit();
-    const op = outfit ? opacityOf(outfit, state.view) : 1;
-    const opNote = tr(
-      op < 1 ? '；当前衣服透明度 ' + Math.round(op * 100) + '%。' : '；可在「游戏合成」选中衣服层调整透明度。',
-      op < 1 ? '; outfit opacity is ' + Math.round(op * 100) + '%.' : '; select the Outfit layer in Compose view to adjust opacity.'
-    );
     return tr(
-      '当前视角：' + viewLabel + ' · 按游戏内顺序（躯干 → 衣服 → 头部 → 头发）实时合成' + (hidden ? '；当前已隐藏衣服层。' : '；调整位置 / 缩放 / 透明度会立即更新。') + opNote,
-      'View: ' + viewLabel + ' · live composite in in-game order (body → outfit → head → hair)' + (hidden ? '; outfit layer is hidden.' : '; updates as you move / scale / change opacity.') + opNote
+      '当前视角：' + viewLabel + ' · 按游戏内顺序（躯干 → 衣服 → 头部 → 头发）实时合成' + (hidden ? '；当前已隐藏衣服层。' : '；调整位置 / 缩放 / 透明度会立即更新。') + '可在「游戏合成」里选中任意图层调整透明度。',
+      'View: ' + viewLabel + ' · live composite in in-game order (body → outfit → head → hair)' + (hidden ? '; outfit layer is hidden.' : '; updates as you move / scale / change opacity.') + ' Select any layer in Compose view to adjust its opacity.'
     );
   }
   return tr('这里会按游戏内顺序合成当前视角已加载的图层。', 'Loaded layers for this view are composited in in-game order here.');
@@ -1386,7 +1813,7 @@ function syncControls() {
   const controlsDisabled = !has || state.mode === 'worn';
   ['scaleRange', 'dxInput', 'dyInput', 'opacityRange', 'btnResetLayer', 'btnExportPng'].forEach(id => $(id).disabled = controlsDisabled);
   const outfit = outfitLayerId();
-  const showOpacity = !!outfit && state.selected === outfit;
+  const showOpacity = has;
   const opacityControl = $('opacityControl');
   if (opacityControl) opacityControl.style.display = showOpacity ? '' : 'none';
   if (showOpacity) {
@@ -1500,7 +1927,8 @@ function renderHelp() {
       `<li>Click “Load folder” to choose the texture directory, or “Load files” to multi-select. OT preset folder: <code id="helpFolderPath">${folder}</code>.</li>` +
       `<li>Clothing textures live in their own outfit folder: <code>${outfitFolder}</code>. Load the 9 Body / Head / Hair textures from the character folder first, then click “Import outfit” and pick <code>OT_LabCoat_south.png / _east.png / _north.png</code> from the outfit folder (or “Load folder” on that folder while the preset has an Outfit layer).</li>` +
       `<li>“Import outfit” imports clothing into the <b>Outfit</b> layer: any file name works; include 正面/侧面/背面 (or south/east/north) to pick the view, and a single file goes to the current view. Images not ${BASE}×${BASE} are fitted proportionally and centered on the ${BASE} canvas. Move / scale the whole image exactly like other layers; other layers stay untouched.</li>` +
-      `<li>Select the <b>Outfit</b> layer in Compose view to adjust its <b>opacity</b> (0–100%): the compose view, worn preview, single-layer preview and exported PNG all use the same alpha; 100% is the original opaque clothing. Opacity is saved in the adjustment JSON as <code>opacity</code> (0–1).</li>` +
+      `<li>Select any loaded layer in Compose view to adjust its <b>opacity</b> (0–100%): the compose view, worn preview, single-layer preview and exported PNG all use the same alpha; 100% is the original opaque look. Opacity is saved in the adjustment JSON as <code>opacity</code> (0–1).</li>` +
+      `<li><b>Character saves</b>: “Save current” stores the current character folder name plus an internal copy of the character textures (Body / Head / Hair, never Outfit) inside this browser only. Each save can be loaded, renamed (in-app display name only) or deleted (save only; real folders are never touched). Enable “Auto-load last edited character on startup (no outfit)” to reopen the last character next time.</li>` +
       `<li>In “Compose view”, drag any layer = <b>translate the whole image</b>; drag the orange corner handle or use the scale slider = <b>uniformly scale the whole image</b>. No local warping.</li>` +
       `<li><b>Worn preview</b>: switch the top tab to “Worn preview” (read-only) or watch the “Character worn preview” card on the right. It composites Body → Outfit → Head → Hair in in-game order using the current position / scale of each layer and auto-fits the character; use “Show outfit layer” to compare with / without clothing. Edits made in “Compose view” update it live (also only-outfit import previews directly).</li>` +
       `<li>“Export JSON” saves the parameters; import that JSON on any computer to resume editing.</li>` +
@@ -1510,7 +1938,8 @@ function renderHelp() {
       `<li>点「加载文件夹」选择贴图目录，或点「加载贴图」多选。OT 预设目录：<code id="helpFolderPath">${folder}</code>。</li>` +
       `<li>衣服贴图在独立衣物目录：<code>${outfitFolder}</code>。先加载角色目录的 9 张 Body / Head / Hair，再点「导入衣服」选择该目录的 <code>OT_LabCoat_south.png / _east.png / _north.png</code>（或在预设含 Outfit 层时直接「加载文件夹」该目录）。</li>` +
       `<li>点「导入衣服」可把衣服贴图导入 <b>衣服 Outfit</b> 图层：文件名可任意，含 正面/侧面/背面（或 south/east/north）自动分视角，单张默认当前视角；非 ${BASE} 图片会整图等比居中放入 ${BASE} 画布。导入后同样整图拖动 / 等比缩放，不影响其它图层。</li>` +
-      `<li>在「游戏合成」里选中 <b>衣服 Outfit</b> 图层，可调整<b>服饰透明度</b>（0–100%）：合成画面、人物着装预览、单层预览与导出 PNG 使用同一透明度；100% 为原始不透明外观。透明度会写入调整 JSON 的 <code>opacity</code> 字段（0–1）。</li>` +
+      `<li>在「游戏合成」里选中任意已加载的图层，都可以调整<b>选中层透明度</b>（0–100%）：合成画面、人物着装预览、单层预览与导出 PNG 使用同一透明度；100% 为原始不透明外观。透明度会写入调整 JSON 的 <code>opacity</code> 字段（0–1）。</li>` +
+      `<li><b>角色存档</b>：「存储当前」把当前角色目录名连同角色贴图（Body / Head / Hair，不含衣服）的内部副本只存在本机浏览器里；每条存档可读取、重命名（只改软件内显示名）或删除（只删存档，不会改动或删除真实文件夹）。勾选「默认读取上一次编辑的角色（衣服不导入）」后，下次打开会自动读取上一次的角色，衣服不导入。</li>` +
       `<li>在「游戏合成」画面里拖动任意图层＝<b>整张图片整体平移</b>；拖动橙色小方块或使用缩放滑杆＝<b>整张图片等比缩放</b>，不做局部变形。</li>` +
       `<li><b>人物着装预览</b>：顶部切到「人物着装预览」是只读大图，右侧「人物着装预览」卡片随时可见。按游戏内顺序 Body → Outfit → Head → Hair 实时合成，自动聚焦人物；用「显示衣服（Outfit）」勾选框对比穿 / 不穿外套。在「游戏合成」里拖动 / 缩放后预览立即更新（只导入衣服时也能直接预览衣服本体）。</li>` +
       `<li>「导出 JSON」可保存参数，并在任何电脑上通过「导入 JSON」恢复后继续调整。</li>` +
@@ -1529,11 +1958,14 @@ function applyNewPreset(raw) {
   state.view = VIEWS[0].id;
   state.selected = preferredLayerId();
   state.mode = 'compose';
-  state.images = {}; state.xf = {}; state.history = []; state.future = [];
+  state.images = {}; state.xf = {}; state.sourceFiles = {}; state.sourceLabel = '';
+  state.history = []; state.future = [];
   state.onlySelected = false; state.showBases = true; state.showBounds = false;
   $('chkOnly').checked = false; $('chkBases').checked = true; $('chkBounds').checked = false;
   if ($('chkWornOutfit')) $('chkWornOutfit').checked = true;
+  if ($('profileNameInput')) $('profileNameInput').value = '';
   updatePresetUI();
+  if (typeof renderProfileUI === 'function') renderProfileUI();
   renderAll();
   return true;
 }
@@ -1558,6 +1990,10 @@ function applyStaticText() {
   document.querySelectorAll('[data-en-title]').forEach(el => {
     if (!el.hasAttribute('data-zh-title')) el.setAttribute('data-zh-title', el.getAttribute('title') || '');
     el.setAttribute('title', LANG === 'en' ? el.getAttribute('data-en-title') : el.getAttribute('data-zh-title'));
+  });
+  document.querySelectorAll('[data-en-placeholder]').forEach(el => {
+    if (!el.hasAttribute('data-zh-placeholder')) el.setAttribute('data-zh-placeholder', el.getAttribute('placeholder') || '');
+    el.setAttribute('placeholder', LANG === 'en' ? el.getAttribute('data-en-placeholder') : el.getAttribute('data-zh-placeholder'));
   });
   const hint = document.getElementById('helpHint');
   if (hint) hint.textContent = LANG === 'en'
@@ -1584,6 +2020,7 @@ function applyLanguage() {
   updatePresetUI();
   refreshSaveCapability();
   renderAll();
+  if (typeof renderProfileUI === 'function') renderProfileUI();
 }
 function setLanguage(next) {
   const lang = next === 'en' ? 'en' : 'zh';
@@ -1741,7 +2178,7 @@ $('opacityRange').addEventListener('pointerdown', () => { opacitySliderPushed = 
 $('opacityRange').addEventListener('keydown', () => { opacitySliderPushed = false; });
 $('opacityRange').addEventListener('change', () => { opacitySliderPushed = false; });
 $('opacityRange').addEventListener('input', () => {
-  if (!getItem() || state.selected !== outfitLayerId()) return;
+  if (!getItem()) return;
   if (!opacitySliderPushed) { pushHistory(); opacitySliderPushed = true; }
   const pct = Math.max(0, Math.min(100, parseFloat($('opacityRange').value)));
   getXf().opacity = Math.round(pct) / 100;
@@ -2326,6 +2763,7 @@ applyStaticText();
 refreshSaveCapability();
 applyLanguage();
 fitCanvas();
+initCharacterSaves();
 </script>
 </body>
 </html>
