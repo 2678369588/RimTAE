@@ -42,7 +42,7 @@ except ImportError:  # pragma: no cover - depends on user environment
     sys.stderr.write("Error: Pillow is required. Install it with:\n  python -m pip install pillow\n")
     sys.exit(2)
 
-VERSION = "1.5.1"
+VERSION = "1.4.0"
 
 
 def sha256_file(path: Path) -> str:

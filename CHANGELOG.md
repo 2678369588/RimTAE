@@ -3,43 +3,6 @@
 All notable changes to RimTAE (RimworldTextureAlignEditor) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.5.1] - 2026-12-24
-
-Fixed **auto-load / character saves restoring unedited textures**: character saves and the hidden last-character record now store the actual layer adjustments (`size`, `tx`, `ty`, `opacity`) and the character focus (`view`, `selected`), and restore them instead of resetting every layer to its raw baseline.
-
-### Fixed
-
-- **Auto-load shows the modified state, not the original**: `__last__` now includes `adjustments` (`Body / Head / Hair` × views, each `{ size, tx, ty, opacity }`) and the last character `view` / `selected` layer. Editing (drag, scale, opacity, arrow keys, coordinate inputs, JSON import, reset, undo / redo) schedules a debounced (~180 ms) save into `__last__`; auto-load on startup applies those adjustments and opens the last character view / layer, then shows e.g. “已恢复上次调整 N 层”.
-- **Named character saves include adjustments**: “Save current” stores the same adjustments and character focus, and “Load” restores them (9 character textures, no outfit), so loading a save no longer returns to the unedited baseline.
-- **Character focus survives Outfit import**: selecting/importing the Outfit layer no longer overwrites the remembered character view / selected layer; auto-load and profile Load reopen the last viewed Body / Head / Hair layer even when an outfit was loaded later.
-- Backward compatible: older records without `adjustments` still load (identity baseline and default view); once the user edits or saves again, subsequent auto-loads keep the modified state.
-- Browser CDP test for v1.5.1 (20 checks): edits auto-saved into `__last__` (Head_east + Hair_east opacity), named profile stores adjustments, outfit import excluded from snapshot while character focus preserved, browser restart restores view `east` / `Head`, Head_east / Hair_east adjustments and exported JSON `changed: true`; Reset all auto-saves identity; loading the named profile restores its edited state; no runtime errors. Prior v1.5.0 regression suite (65 checks) still passes.
-- `APP_VERSION`, `tools/apply_adjustments.py` `VERSION`, README and `docs/USAGE.md` bumped / updated to `1.5.1`; UI hint, help entries, toasts and save text updated.
-
-## [1.5.0] - 2026-12-24
-
-Added **selected-layer opacity for any layer** and **browser-local character saves** with optional startup auto-load of the last edited character (outfit excluded).
-
-### Added
-
-- **选中层透明度 / Selected layer opacity**: the opacity slider (`#opacityControl` / `#opacityRange`) is now shown for every loaded layer in Compose view, not only `Outfit`. Opacity is still stored per layer × view as `state.xf[k].opacity` (0–1), supports 1% steps, undo / redo, Reset layer, Reset all, modified detection, JSON import / export, PNG / ZIP export and `apply_adjustments.py`; all previews and exports apply the same alpha.
-- **角色存档（角色目录） / Character saves (folder path)** card (`#characterSavesCard`): “Save current” stores the current character folder name plus an internal copy of the character textures (`Body / Head / Hair`, never `Outfit`) in the browser's IndexedDB (`rimtae_character_saves_v1`). The folder name is read from `webkitRelativePath` when loading a folder; the default save name is the folder name (editable before saving, overwrite confirmation for duplicates).
-- Each save lists its name, folder name, file count and timestamp, with **Load / Rename / Delete**:
-  - Load restores the 9 character textures into the editor, fills the folder / save name, updates “last edited character”, clears any currently loaded outfit, and never imports outfit textures.
-  - Rename changes only the in-app display name (real folders and folder path are untouched) and syncs the hidden last-character record if it points to that save.
-  - Delete removes only the in-app save record; real folders / textures are never touched, and the last-character record / currently loaded textures remain.
-- **默认读取上一次编辑的角色（衣服不导入） / Auto-load last edited character on startup (no outfit)** checkbox (`#chkAutoLoadLast`): setting saved in `localStorage` (`rimtae.autoLoadLast` = `1` / `0`). On startup, when enabled and the preset matches, the editor automatically loads the last remembered character textures (`Body / Head / Hair`, no outfit) and restores the folder / save name; when disabled it starts blank.
-- Hidden `__last__` IndexedDB record remembers the latest loaded / read / saved character independently of the visible save list; normal folder loads, profile loads and profile saves update it asynchronously.
-- Bilingual labels, placeholders (new `data-en-placeholder` handling), dynamic profile info, toasts, confirmations, prompts and help entries for the new controls; English UI verified.
-- Real-asset browser CDP test (v1.5.0, 65 checks): opacity on `Hair` / `Body` with raw / worn / main rendering changes and undo / reset; folder name capture and default save name; save contents (9 files, only Body / Head / Hair, no Outfit) and IndexedDB blob persistence; rename keeps folder path and syncs `__last__`; loading a save after an outfit was loaded excludes the outfit; delete keeps `__last__` and currently loaded textures; enabling auto-load + restarting the browser restores the 9 character textures only (outfit excluded); disabling auto-load + restarting starts blank; EN / ZH labels; no runtime errors.
-
-### Changed
-
-- `APP_VERSION`, `tools/apply_adjustments.py` `VERSION`, README and `docs/USAGE.md` bumped / updated to `1.5.0`; help text and worn-preview hint now say opacity can be adjusted on any layer.
-- `handleFiles(fileList, opts)` accepts optional `sourceLabel / profileName / profileId / fromProfile / autoLoaded / skipRemember`, records original `File` objects in `state.sourceFiles` and the folder name in `state.sourceLabel`, and returns whether any texture was loaded.
-- `applyNewPreset()` clears `state.sourceFiles` / `state.sourceLabel`; `applyLanguage()` and preset changes refresh the profile card; startup calls `initCharacterSaves()`.
-- JSON schema stays `version: 1`; no change to the transform / CLI write-back semantics.
-
 ## [1.4.0] - 2026-12-23
 
 Added an **Outfit opacity** control so clothing can be made semi-transparent without changing the whole-image transform model.
@@ -52,7 +15,7 @@ Added an **Outfit opacity** control so clothing can be made semi-transparent wit
 - Exported / imported JSON records `opacity` (0–1, four decimals) on every entry; import validates 0–1 finite numbers (rejects booleans / out-of-range / non-numeric), defaults missing `opacity` to 1 (backward compatible with older JSON), and accepts opacity-only entries as changed.
 - `tools/apply_adjustments.py` 1.4.0: reads optional `opacity`, validates 0..1, multiplies the resulting layer alpha after the transform (0 = fully transparent), treats opacity-only entries as non-no-op, prints `opacity` in logs and records it in `apply_report.json`.
 - Python unit tests expanded from 14 to 18: opacity scales alpha without geometry change, opacity 0 outputs fully transparent PNG, opacity combines with resize / translate, invalid opacity values are rejected; legacy JSON without opacity stays opaque.
-- Browser CDP test (real 9 character + 3 labcoat textures, 48 checks): slider visibility / disabled states, per-view values, compose / worn / raw previews changing, `renderLayerCanvas` and exported PNG / ZIP alpha = 40% (102/255), JSON `opacity: 0.4`, undo / redo / reset, JSON import 0.5, legacy JSON default 1, invalid 1.5 rejected, worn-mode disabled + hint, EN/ZH labels, no console errors.
+- Browser CDP test (real 9 character + 3 labcoat textures, 52 checks): slider visibility / disabled states, per-view values, compose / worn / raw previews changing, `renderLayerCanvas` and exported PNG / ZIP alpha = 40% (102/255), JSON `opacity: 0.4`, undo / redo / reset, JSON import 0.5, legacy JSON default 1, invalid 1.5 rejected, worn-mode disabled + hint, EN/ZH labels, no console errors.
 - Docs: README (Chinese + English), `docs/USAGE.md` (Outfit opacity workflow, JSON field / model step, CLI note, report example) and screenshots updated.
 
 ### Changed
