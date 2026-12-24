@@ -285,7 +285,7 @@
         </div>
         <div class="profile-list" id="profileList"></div>
         <label class="chk" style="margin-top:9px"><input id="chkAutoLoadLast" type="checkbox"> <span data-en="Auto-load last edited character on startup (no outfit)">默认读取上一次编辑的角色（衣服不导入）</span></label>
-        <div class="hint" id="profileHint" data-en="Saves live only inside this browser on this computer: the folder name plus an internal copy of the character textures (Body / Head / Hair, never Outfit). Rename / Delete only change the in-app save and never touch real folders or files.">存档只保存在本机浏览器内部：记录角色目录名，并保存一份角色贴图（Body / Head / Hair，不含衣服）供一键读取；重命名 / 删除只作用于软件内存档，不会改动或删除真实文件夹。</div>
+        <div class="hint" id="profileHint" data-en="Saves live only inside this browser on this computer: the folder name, an internal copy of the character textures (Body / Head / Hair, never Outfit), every layer's position / scale / opacity adjustments, and the current view / selected layer. Auto-load restores the last edited state. Rename / Delete only change the in-app save and never touch real folders or files.">存档只保存在本机浏览器内部：记录角色目录名、角色贴图（Body / Head / Hair，不含衣服）的内部副本，以及每层的位置 / 缩放 / 透明度调整和当前视角 / 选中层；默认读取上一次会直接恢复到上次编辑后的状态。重命名 / 删除只作用于软件内存档，不会改动或删除真实文件夹。</div>
       </div>
 
       <div class="card help">
@@ -309,7 +309,7 @@
    ============================================================ */
 const APP_NAME = 'RimTAE';
 const APP_FULL_NAME = 'RimworldTextureAlignEditor';
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 const EDITOR_VERSION = 1;
 const DPR = 2;
 
@@ -493,6 +493,10 @@ const state = {
   xf: {},                 // `${layer}_${view}` -> { size, tx, ty, opacity }  都是 raw px
   sourceFiles: {},        // `${layer}_${view}` -> 原始 File（用于角色存档内部保存）
   sourceLabel: '',        // 读取的角色目录名
+  profileName: '',        // 当前角色存档/目录名称（仅软件内）
+  profileId: null,        // 当前读取/保存的内部角色存档 id
+  charView: null,         // 最近一次查看/编辑的角色贴图视角（选到 Outfit 时不被覆盖）
+  charSelected: null,     // 最近一次查看/编辑的角色图层
   onlySelected: false,
   showBases: true,
   showBounds: false,
@@ -735,7 +739,11 @@ async function handleFiles(fileList, opts = {}) {
   state.xf = {};
   state.sourceFiles = {};
   state.sourceLabel = folderLabel;
+  state.profileName = opts.profileName || folderLabel || '';
+  state.profileId = opts.profileId || null;
+  state.charView = null; state.charSelected = null;
   state.history = []; state.future = [];
+  const savedAdj = normalizeAdjustments(opts.adjustments);
   bboxCache.clear();
 
   let loaded = 0, normalizedCount = 0;
@@ -760,7 +768,7 @@ async function handleFiles(fileList, opts = {}) {
       const k = keyOf(layer, view);
       state.images[k] = { img, name: file.name, bbox: meta.bbox, alpha: meta.alpha, normalizedFrom };
       state.sourceFiles[k] = file;
-      state.xf[k] = { size: BASE, tx: 0, ty: 0, opacity: 1 };
+      state.xf[k] = savedAdj[k] ? { ...savedAdj[k] } : { size: BASE, tx: 0, ty: 0, opacity: 1 };
       loaded++;
     } catch (err) {
       console.error(err);
@@ -781,12 +789,26 @@ async function handleFiles(fileList, opts = {}) {
       if (getItem(pref, v.id)) { state.selected = pref; state.view = v.id; break; }
     }
   }
+  if (opts.savedView && VIEWS.some(v => v.id === opts.savedView) && opts.savedSelected && LAYERS.some(l => l.id === opts.savedSelected) && getItem(opts.savedSelected, opts.savedView)) {
+    state.view = opts.savedView;
+    state.selected = opts.savedSelected;
+  }
+  if (characterLayerIds().includes(state.selected) && getItem()) {
+    state.charView = state.view;
+    state.charSelected = state.selected;
+  }
 
   renderAll();
   if ($('profileNameInput')) $('profileNameInput').value = opts.profileName || folderLabel || '';
+  let restored = 0;
+  for (const k of Object.keys(savedAdj)) {
+    const xf = savedAdj[k];
+    if (state.images[k] && (xf.size !== BASE || xf.tx !== 0 || xf.ty !== 0 || xf.opacity !== 1)) restored++;
+  }
   const notes = [];
   if (opts.fromProfile) notes.push(tr(`已读取角色存档“${opts.fromProfile}”（衣服不导入）`, `Loaded character save “${opts.fromProfile}” (outfit not imported)`));
   else if (opts.autoLoaded) notes.push(tr(`已自动读取上一次编辑的角色${(opts.profileName || folderLabel) ? '：' + (opts.profileName || folderLabel) : ''}（衣服不导入）`, `Auto-loaded last edited character${(opts.profileName || folderLabel) ? ': ' + (opts.profileName || folderLabel) : ''} (outfit not imported)`));
+  if (restored) notes.push(tr(`已恢复上次调整 ${restored} 层（位置 / 缩放 / 透明度）`, `Restored ${restored} adjusted layer(s) (position / scale / opacity)`));
   if (loaded) notes.push(tr(`已加载 ${loaded}/${LAYERS.length * VIEWS.length} 张贴图`, `Loaded ${loaded}/${LAYERS.length * VIEWS.length} textures`));
   if (normalizedCount) notes.push(tr(`其中 ${normalizedCount} 张衣服图非 ${BASE}×${BASE}，已按原比例居中放入 ${BASE} 画布`, `${normalizedCount} outfit image(s) were not ${BASE}×${BASE}; fitted proportionally and centered on the ${BASE} canvas`));
   if (badSize.length) notes.push(tr(`跳过尺寸不符 ${badSize.length} 张（需 ${BASE}×${BASE}）：${badSize.slice(0, 3).join('、')}`, `Skipped ${badSize.length} mismatched size(s) (need ${BASE}×${BASE}): ${badSize.slice(0, 3).join(', ')}`));
@@ -902,7 +924,7 @@ async function handleOutfitFiles(fileList) {
 }
 
 /* ============================================================
-   角色存档（只在本机浏览器内部）：目录名 + 角色贴图副本，不含衣服
+   角色存档（只在本机浏览器内部）：目录名 + 角色贴图副本 + 各层位置 / 缩放 / 透明度调整 + 当前视角 / 选中层，不含衣服
    ============================================================ */
 const PROFILE_DB_NAME = 'rimtae_character_saves_v1';
 const PROFILE_STORE = 'saves';
@@ -988,6 +1010,66 @@ async function dbDeleteProfile(id) {
   });
 }
 
+function currentCharacterFocus() {
+  const ids = characterLayerIds();
+  if (ids.includes(state.selected) && getItem()) return { view: state.view, selected: state.selected };
+  if (state.charView && state.charSelected && ids.includes(state.charSelected) && getItem(state.charSelected, state.charView)) {
+    return { view: state.charView, selected: state.charSelected };
+  }
+  for (const l of LAYERS) {
+    if (!ids.includes(l.id)) continue;
+    for (const v of VIEWS) {
+      const xf = state.xf[keyOf(l.id, v.id)];
+      if (state.images[keyOf(l.id, v.id)] && xf && (xf.size !== BASE || xf.tx !== 0 || xf.ty !== 0 || opacityOf(l.id, v.id) !== 1)) {
+        return { view: v.id, selected: l.id };
+      }
+    }
+  }
+  const pref = preferredLayerId();
+  for (const v of VIEWS) if (getItem(pref, v.id)) return { view: v.id, selected: pref };
+  if (getItem()) return { view: state.view, selected: state.selected };
+  return { view: VIEWS[0].id, selected: preferredLayerId() };
+}
+function rememberCharacterFocus() {
+  if (characterLayerIds().includes(state.selected) && getItem()) {
+    state.charView = state.view;
+    state.charSelected = state.selected;
+  }
+}
+function collectCharacterAdjustments() {
+  const ids = new Set(characterLayerIds());
+  const out = {};
+  for (const l of LAYERS) {
+    if (!ids.has(l.id)) continue;
+    for (const v of VIEWS) {
+      const k = keyOf(l.id, v.id);
+      if (!state.images[k]) continue;
+      const xf = getXf(l.id, v.id);
+      out[k] = { size: xf.size, tx: xf.tx, ty: xf.ty, opacity: Number(opacityOf(l.id, v.id).toFixed(4)) };
+    }
+  }
+  return out;
+}
+function normalizeAdjustments(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const l of LAYERS) {
+    for (const v of VIEWS) {
+      const e = raw[keyOf(l.id, v.id)];
+      if (!e || typeof e !== 'object') continue;
+      let size = Number(e.size), tx = Number(e.tx), ty = Number(e.ty);
+      let opacity = e.opacity == null ? 1 : Number(e.opacity);
+      if (!Number.isFinite(size) || !Number.isFinite(tx) || !Number.isFinite(ty) || !Number.isFinite(opacity)) continue;
+      out[keyOf(l.id, v.id)] = {
+        size: Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(size))),
+        tx: Math.round(tx),
+        ty: Math.round(ty),
+        opacity: Math.max(0, Math.min(1, Number(opacity.toFixed(4))))
+      };
+    }
+  }
+  return out;
+}
 function collectCharacterSnapshot() {
   const ids = new Set(characterLayerIds());
   const out = [];
@@ -1119,6 +1201,7 @@ async function refreshProfiles() {
 async function rememberLastCharacter({ name, folderPath, profileId }) {
   const files = collectCharacterSnapshot();
   if (!files.length) return;
+  const focus = currentCharacterFocus();
   await dbPutProfile({
     id: LAST_CHARACTER_KEY,
     presetId: preset.id,
@@ -1126,9 +1209,37 @@ async function rememberLastCharacter({ name, folderPath, profileId }) {
     name: name || folderPath || tr('未命名角色', 'Unnamed character'),
     folderPath: folderPath || state.sourceLabel || '',
     files,
+    adjustments: collectCharacterAdjustments(),
+    view: focus.view,
+    selected: focus.selected,
     updatedAt: Date.now(),
     lastUsedAt: Date.now()
   });
+}
+let rememberTimer = null;
+let rememberBusy = false;
+let rememberPending = false;
+async function saveLastCharacterNow() {
+  if (!profileStorageAvailable || !loadedCharacterCount()) return;
+  if (rememberBusy) { rememberPending = true; return; }
+  rememberBusy = true;
+  try {
+    await rememberLastCharacter({
+      name: state.profileName || state.sourceLabel || tr('未命名角色', 'Unnamed character'),
+      folderPath: state.sourceLabel || '',
+      profileId: state.profileId || null
+    });
+  } catch (err) {
+    console.warn('auto-save last character failed:', err);
+  } finally {
+    rememberBusy = false;
+    if (rememberPending) { rememberPending = false; scheduleRememberLastCharacter(40); }
+  }
+}
+function scheduleRememberLastCharacter(delay = 180) {
+  if (!profileStorageAvailable || !loadedCharacterCount()) return;
+  clearTimeout(rememberTimer);
+  rememberTimer = setTimeout(() => { rememberTimer = null; saveLastCharacterNow(); }, delay);
 }
 async function saveCharacterProfile() {
   const snapshot = collectCharacterSnapshot();
@@ -1148,12 +1259,18 @@ async function saveCharacterProfile() {
     ))) return;
   }
   const now = Date.now();
+  const adjustments = collectCharacterAdjustments();
+  const focus = currentCharacterFocus();
+  const view = focus.view, selected = focus.selected;
   const rec = {
     id: existing ? existing.id : ('p_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 8)),
     presetId: preset.id,
     name,
     folderPath: state.sourceLabel || '',
     files: snapshot,
+    adjustments,
+    view,
+    selected,
     createdAt: existing && existing.createdAt ? existing.createdAt : now,
     updatedAt: now,
     lastUsedAt: now
@@ -1162,18 +1279,20 @@ async function saveCharacterProfile() {
     await dbPutProfile(rec);
     await dbPutProfile({
       id: LAST_CHARACTER_KEY, presetId: preset.id, profileId: rec.id, name, folderPath: rec.folderPath,
-      files: snapshot, updatedAt: now, lastUsedAt: now
+      files: snapshot, adjustments, view, selected, updatedAt: now, lastUsedAt: now
     });
   } catch (err) {
     console.error(err);
     toast(tr('存储失败：', 'Save failed: ') + ((err && err.message) || err));
     return;
   }
+  state.profileName = name;
+  state.profileId = rec.id;
   await refreshProfiles();
   if (input) input.value = '';
   toast(tr(
-    '已存储角色存档“' + name + '”（只保存在本机浏览器内部；不保存衣服）',
-    'Saved character profile “' + name + '” (stored in this browser only; outfit not saved)'
+    '已存储角色存档“' + name + '”（含当前各层的位置 / 缩放 / 透明度与视角；只保存在本机浏览器内部，不保存衣服）',
+    'Saved character profile “' + name + '” (includes current layer position / scale / opacity and view; stored in this browser only, outfit not saved)'
   ));
 }
 async function loadCharacterProfile(id) {
@@ -1189,7 +1308,10 @@ async function loadCharacterProfile(id) {
     sourceLabel: rec.folderPath || '',
     profileName: rec.name || '',
     profileId: rec.id,
-    fromProfile: rec.name || ''
+    fromProfile: rec.name || '',
+    adjustments: rec.adjustments,
+    savedView: rec.view,
+    savedSelected: rec.selected
   });
   if (ok) {
     rec.lastUsedAt = Date.now();
@@ -1256,8 +1378,12 @@ async function initCharacterSaves() {
     await handleFiles(files, {
       sourceLabel: rec.folderPath || '',
       profileName: rec.name || '',
+      profileId: rec.profileId || null,
       autoLoaded: true,
-      skipRemember: true
+      skipRemember: true,
+      adjustments: rec.adjustments,
+      savedView: rec.view,
+      savedSelected: rec.selected
     });
   } catch (err) {
     console.warn('auto-load last character failed:', err);
@@ -1272,7 +1398,7 @@ $('chkAutoLoadLast').addEventListener('change', e => {
   const on = !!e.target.checked;
   try { localStorage.setItem('rimtae.autoLoadLast', on ? '1' : '0'); } catch (_) {}
   toast(on
-    ? tr('已开启：下次打开 RimTAE 时默认读取上一次编辑的角色（衣服不导入）', 'Enabled: the last edited character will be auto-loaded on next startup (outfit not imported)')
+    ? tr('已开启：编辑会自动保存，下次打开 RimTAE 时默认恢复到上一次编辑后的角色（位置 / 大小 / 透明度 / 视角，衣服不导入）', 'Enabled: edits are saved automatically; next time RimTAE restores the last edited character (position / scale / opacity / view, outfit not imported)')
     : tr('已关闭：下次打开 RimTAE 从空白开始', 'Disabled: RimTAE will start empty next time'));
 });
 
@@ -1928,7 +2054,7 @@ function renderHelp() {
       `<li>Clothing textures live in their own outfit folder: <code>${outfitFolder}</code>. Load the 9 Body / Head / Hair textures from the character folder first, then click “Import outfit” and pick <code>OT_LabCoat_south.png / _east.png / _north.png</code> from the outfit folder (or “Load folder” on that folder while the preset has an Outfit layer).</li>` +
       `<li>“Import outfit” imports clothing into the <b>Outfit</b> layer: any file name works; include 正面/侧面/背面 (or south/east/north) to pick the view, and a single file goes to the current view. Images not ${BASE}×${BASE} are fitted proportionally and centered on the ${BASE} canvas. Move / scale the whole image exactly like other layers; other layers stay untouched.</li>` +
       `<li>Select any loaded layer in Compose view to adjust its <b>opacity</b> (0–100%): the compose view, worn preview, single-layer preview and exported PNG all use the same alpha; 100% is the original opaque look. Opacity is saved in the adjustment JSON as <code>opacity</code> (0–1).</li>` +
-      `<li><b>Character saves</b>: “Save current” stores the current character folder name plus an internal copy of the character textures (Body / Head / Hair, never Outfit) inside this browser only. Each save can be loaded, renamed (in-app display name only) or deleted (save only; real folders are never touched). Enable “Auto-load last edited character on startup (no outfit)” to reopen the last character next time.</li>` +
+      `<li><b>Character saves</b>: “Save current” stores the character folder name, an internal copy of the character textures (Body / Head / Hair, never Outfit), all position / scale / opacity adjustments and the current view / selected layer inside this browser only. Each save can be loaded, renamed (in-app display name only) or deleted (save only; real folders are never touched). With “Auto-load last edited character on startup (no outfit)” enabled, edits are saved automatically and the last edited state is reopened next time. Loading a save restores its adjustments, not the raw unedited textures.</li>` +
       `<li>In “Compose view”, drag any layer = <b>translate the whole image</b>; drag the orange corner handle or use the scale slider = <b>uniformly scale the whole image</b>. No local warping.</li>` +
       `<li><b>Worn preview</b>: switch the top tab to “Worn preview” (read-only) or watch the “Character worn preview” card on the right. It composites Body → Outfit → Head → Hair in in-game order using the current position / scale of each layer and auto-fits the character; use “Show outfit layer” to compare with / without clothing. Edits made in “Compose view” update it live (also only-outfit import previews directly).</li>` +
       `<li>“Export JSON” saves the parameters; import that JSON on any computer to resume editing.</li>` +
@@ -1939,7 +2065,7 @@ function renderHelp() {
       `<li>衣服贴图在独立衣物目录：<code>${outfitFolder}</code>。先加载角色目录的 9 张 Body / Head / Hair，再点「导入衣服」选择该目录的 <code>OT_LabCoat_south.png / _east.png / _north.png</code>（或在预设含 Outfit 层时直接「加载文件夹」该目录）。</li>` +
       `<li>点「导入衣服」可把衣服贴图导入 <b>衣服 Outfit</b> 图层：文件名可任意，含 正面/侧面/背面（或 south/east/north）自动分视角，单张默认当前视角；非 ${BASE} 图片会整图等比居中放入 ${BASE} 画布。导入后同样整图拖动 / 等比缩放，不影响其它图层。</li>` +
       `<li>在「游戏合成」里选中任意已加载的图层，都可以调整<b>选中层透明度</b>（0–100%）：合成画面、人物着装预览、单层预览与导出 PNG 使用同一透明度；100% 为原始不透明外观。透明度会写入调整 JSON 的 <code>opacity</code> 字段（0–1）。</li>` +
-      `<li><b>角色存档</b>：「存储当前」把当前角色目录名连同角色贴图（Body / Head / Hair，不含衣服）的内部副本只存在本机浏览器里；每条存档可读取、重命名（只改软件内显示名）或删除（只删存档，不会改动或删除真实文件夹）。勾选「默认读取上一次编辑的角色（衣服不导入）」后，下次打开会自动读取上一次的角色，衣服不导入。</li>` +
+      `<li><b>角色存档</b>：「存储当前」把当前角色目录名、角色贴图（Body / Head / Hair，不含衣服）的内部副本、每层的位置 / 缩放 / 透明度调整以及当前视角 / 选中层一起保存在本机浏览器里；读取存档会恢复这些调整，而不是回到未修改的原始贴图。每条存档可读取、重命名（只改软件内显示名）或删除（只删存档，不会改动或删除真实文件夹）。勾选「默认读取上一次编辑的角色（衣服不导入）」后，编辑会自动写入内部记录，下次打开直接恢复到上次修改后的位置、大小、透明度和视角，衣服不导入。</li>` +
       `<li>在「游戏合成」画面里拖动任意图层＝<b>整张图片整体平移</b>；拖动橙色小方块或使用缩放滑杆＝<b>整张图片等比缩放</b>，不做局部变形。</li>` +
       `<li><b>人物着装预览</b>：顶部切到「人物着装预览」是只读大图，右侧「人物着装预览」卡片随时可见。按游戏内顺序 Body → Outfit → Head → Hair 实时合成，自动聚焦人物；用「显示衣服（Outfit）」勾选框对比穿 / 不穿外套。在「游戏合成」里拖动 / 缩放后预览立即更新（只导入衣服时也能直接预览衣服本体）。</li>` +
       `<li>「导出 JSON」可保存参数，并在任何电脑上通过「导入 JSON」恢复后继续调整。</li>` +
@@ -1959,6 +2085,8 @@ function applyNewPreset(raw) {
   state.selected = preferredLayerId();
   state.mode = 'compose';
   state.images = {}; state.xf = {}; state.sourceFiles = {}; state.sourceLabel = '';
+  state.profileName = ''; state.profileId = null;
+  state.charView = null; state.charSelected = null;
   state.history = []; state.future = [];
   state.onlySelected = false; state.showBases = true; state.showBounds = false;
   $('chkOnly').checked = false; $('chkBases').checked = true; $('chkBounds').checked = false;
@@ -1978,6 +2106,8 @@ function renderAll() {
   syncControls();
   syncWornUI();
   renderStatus();
+  rememberCharacterFocus();
+  scheduleRememberLastCharacter();
 }
 
 let langPrepared = false;
@@ -2132,6 +2262,7 @@ function endDrag(e) {
   try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
   canvas.classList.remove('dragging');
   drag = null;
+  scheduleRememberLastCharacter(0);
 }
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);

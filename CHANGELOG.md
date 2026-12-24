@@ -3,6 +3,19 @@
 All notable changes to RimTAE (RimworldTextureAlignEditor) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.1] - 2026-12-24
+
+Fixed **auto-load / character saves restoring unedited textures**: character saves and the hidden last-character record now store the actual layer adjustments (`size`, `tx`, `ty`, `opacity`) and the character focus (`view`, `selected`), and restore them instead of resetting every layer to its raw baseline.
+
+### Fixed
+
+- **Auto-load shows the modified state, not the original**: `__last__` now includes `adjustments` (`Body / Head / Hair` × views, each `{ size, tx, ty, opacity }`) and the last character `view` / `selected` layer. Editing (drag, scale, opacity, arrow keys, coordinate inputs, JSON import, reset, undo / redo) schedules a debounced (~180 ms) save into `__last__`; auto-load on startup applies those adjustments and opens the last character view / layer, then shows e.g. “已恢复上次调整 N 层”.
+- **Named character saves include adjustments**: “Save current” stores the same adjustments and character focus, and “Load” restores them (9 character textures, no outfit), so loading a save no longer returns to the unedited baseline.
+- **Character focus survives Outfit import**: selecting/importing the Outfit layer no longer overwrites the remembered character view / selected layer; auto-load and profile Load reopen the last viewed Body / Head / Hair layer even when an outfit was loaded later.
+- Backward compatible: older records without `adjustments` still load (identity baseline and default view); once the user edits or saves again, subsequent auto-loads keep the modified state.
+- Browser CDP test for v1.5.1 (20 checks): edits auto-saved into `__last__` (Head_east + Hair_east opacity), named profile stores adjustments, outfit import excluded from snapshot while character focus preserved, browser restart restores view `east` / `Head`, Head_east / Hair_east adjustments and exported JSON `changed: true`; Reset all auto-saves identity; loading the named profile restores its edited state; no runtime errors. Prior v1.5.0 regression suite (65 checks) still passes.
+- `APP_VERSION`, `tools/apply_adjustments.py` `VERSION`, README and `docs/USAGE.md` bumped / updated to `1.5.1`; UI hint, help entries, toasts and save text updated.
+
 ## [1.5.0] - 2026-12-24
 
 Added **selected-layer opacity for any layer** and **browser-local character saves** with optional startup auto-load of the last edited character (outfit excluded).
